@@ -340,6 +340,11 @@ export function createAuthApi(options: ApiOptions) {
     getBookingSubmission: (key: string) => request(`/court-booking/submissions/${encodeURIComponent(key)}`, "GET", undefined, bookingResult),
     getCourtBooking: (id: string, options?:RequestOptions) => request(`/court-booking/bookings/${encodeURIComponent(id)}`, "GET", undefined, reservation, options),
     getCourtBookings: (options?:RequestOptions) => request("/bookings?kind=court", "GET", undefined, reservations, options),
+    confirmBookingPayment: (id: string) => request('/payments/confirm', 'POST', { resourceType: 'booking', resourceId: id, confirmed: true }, (value) => {
+      const result = value as { transaction?: { id?: string; status?: string }; message?: string };
+      if (!result?.transaction?.id || result.transaction.status !== 'paid') throw new AuthError('invalidResponse', 'Payment was not confirmed. Refresh and try again.');
+      return { transactionId: result.transaction.id, message: result.message || 'Manual/simulated payment confirmed.' };
+    }),
     cancelCourtBooking: (id:string) => request(`/bookings/${encodeURIComponent(id)}/status`, "PATCH", {status:"cancelled"}, reservation),
     session,
     accountCheck: (input: { email?: string; phone?: string }) =>

@@ -84,7 +84,7 @@ export function ConfirmationScreen() {
                 : statusLabel(row.paymentStatus)}
             </Text>
             {row.paymentStatus === "pending" ? (
-              <Text style={ui.small}>Arrange payment with ZAWANA staff.</Text>
+              <Text style={ui.small}>Payment is recorded together with each new court rental.</Text>
             ) : null}
           </View>
           {rows.map((b) => (

@@ -34,7 +34,7 @@ export function ReviewScreen() {
       title="Review Booking"
       testID="booking-review"
       actionLabel={
-        booking.pending ? "Check Reservation Status" : "Confirm Reservation"
+        booking.pending ? "Check Reservation Status" : "Book & record payment"
       }
       action={submit}
       busy={booking.busy}

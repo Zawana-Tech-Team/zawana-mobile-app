@@ -221,10 +221,10 @@ export function Feedback({
 export function PaymentNotice() {
   return (
     <View style={ui.notice}>
-      <Text style={ui.noticeTitle}>Payment due at the venue</Text>
+      <Text style={ui.noticeTitle}>Booking & payment together</Text>
       <Text style={ui.noticeBody}>
-        Your reservation is saved without online payment. No payment is
-        collected in this app. Arrange payment with ZAWANA staff.
+        Confirming your rental saves the booking and simulated payment together.
+        No separate payment step or external charge is required.
       </Text>
     </View>
   );

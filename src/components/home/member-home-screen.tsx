@@ -27,6 +27,7 @@ export type MemberHomeScreenProps = {
   loading: boolean;
   error?: string | null;
   onRetry: () => void;
+  onPay?: (bookingId: string) => Promise<unknown>;
   onSignOut: () => void;
   onProfile?: () => void;
   onBook?: () => void;
@@ -178,6 +179,7 @@ export function MemberHomeScreen({
   loading,
   error,
   onRetry,
+  onPay,
   onSignOut,
   onProfile,
   onBook,
@@ -188,6 +190,7 @@ export function MemberHomeScreen({
   const insets = useSafeAreaInsets();
   const { width, height, fontScale } = useWindowDimensions();
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [paying, setPaying] = useState(false), [paymentError, setPaymentError] = useState('');
   const [selectedBooking, setSelectedBooking] = useState<DashboardBooking | null>(null);
   const [featureName, setFeatureName] = useState<string | null>(null);
   const firstName = user.name.trim().split(/\s+/)[0] || 'Member';
@@ -448,6 +451,11 @@ export function MemberHomeScreen({
                   <Text style={styles.recordBody}>{selectedBooking.location}</Text>
                   <Text style={styles.recordBody}>Booking: {displayStatus(selectedBooking.status)}</Text>
                   <Text style={styles.recordBody}>Payment: {displayStatus(selectedBooking.paymentStatus)}</Text>
+                  {paymentError ? <AuthErrorMessage message={paymentError} /> : null}
+                  {onPay && selectedBooking.kind !== 'court' && selectedBooking.paymentStatus === 'pending' && ['AWAITING_PAYMENT', 'CONFIRMED', 'confirmed'].includes(selectedBooking.status) ? <View style={{ gap: 10, marginTop: 12 }}>
+                    <Text style={styles.panelNotice}>Temporary manual/simulated confirmation. No external charge is made.</Text>
+                    <PrimaryButton label="Confirm manual payment" loading={paying} onPress={() => { if (paying) return; setPaying(true); setPaymentError(''); void onPay(selectedBooking.id).then(() => { setSelectedBooking({ ...selectedBooking, paymentStatus: 'paid' }); onRetry(); }).catch(error => setPaymentError(error instanceof Error ? error.message : 'Payment was not confirmed.')).finally(() => setPaying(false)); }} />
+                  </View> : null}
                   {selectedBooking.paymentExpiresAt ? <Text style={styles.recordBody}>Payment deadline: {selectedBooking.paymentExpiresAt}</Text> : null}
                 </View> : (dashboard?.bookings ?? []).filter((booking) => booking.userId === user.id).map((booking) => <BookingRow key={booking.id} booking={booking} onPress={() => setSelectedBooking(booking)} />)}
                 {!selectedBooking && !dashboard?.bookings.length ? <Text style={styles.panelBody}>

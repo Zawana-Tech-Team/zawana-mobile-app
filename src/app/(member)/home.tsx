@@ -44,6 +44,7 @@ export default function Home() {
     loading={loading}
     error={task.error ?? (loading ? null : result?.error)}
     onBook={() => router.push("/(member)/book")}
+    onPay={id => api.confirmBookingPayment(id)}
     onRetry={() => setAttempt(value => value + 1)}
     onSignOut={() => task.run(signOut)}
   />;

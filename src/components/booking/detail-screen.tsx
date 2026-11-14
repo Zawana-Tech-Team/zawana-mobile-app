@@ -13,7 +13,6 @@ import {
   Frame,
   Heading,
   LinkButton,
-  PaymentNotice,
   courtImage,
   ui,
 } from "./ui";
@@ -94,11 +93,12 @@ export function DetailScreen() {
             </View>
             <Body>Reservation: {statusLabel(row.status)}</Body>
             <Body>Payment: {statusLabel(row.paymentStatus)}</Body>
+            {row.paymentStatus === 'paid' ? <Body>Payment saved. See your receipt for confirmation method.</Body> : null}
             {row.meta ? <Body>Notes: {row.meta}</Body> : null}
           </View>
           {row.paymentStatus === "pending" &&
           !["cancelled", "CANCELLED", "EXPIRED"].includes(row.status) ? (
-            <PaymentNotice />
+            <Body>This older reservation is unpaid. Contact the desk to arrange settlement.</Body>
           ) : null}
           {cancellable ? (
             <LinkButton
