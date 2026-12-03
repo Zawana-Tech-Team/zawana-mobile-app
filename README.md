@@ -1,56 +1,50 @@
-# Welcome to your Expo app 👋
+# Zawana mobile
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Expo SDK 57 / React Native 0.86 app for members, coaches, and front-office staff. Screens live in `src/app/` and shared functionality in `src/`.
 
-## Get started
+Use Node 22.23.5 and `npm ci`. Copy `.env.example` to `.env` and configure the public Firebase SDK values. Native Firebase authentication requires a development build; Expo Go does not contain these native modules.
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+npx expo start --dev-client
+npm run lint
+npm run typecheck
+npm test
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Production builds use `https://thezawana.com/api`. `app.config.ts` rejects insecure or local release endpoints. Keep native Firebase SDK config files in the ignored `firebase-config/` directory; never include Firebase Admin credentials in the application.
 
-### Other setup steps
+```sh
+npx eas-cli@latest build --platform android --profile production-apk
+npx eas-cli@latest build --platform android --profile production
+npx eas-cli@latest build --platform ios --profile production
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+The first profile creates a signed APK for direct distribution; the second creates the Play Store AAB. EAS manages build numbers and existing remote signing credentials. iOS requires valid Apple distribution credentials. See [Android release instructions](ANDROID_RELEASE.md), [branding audit](docs/ANDROID_BRANDING.md), and [Version 1 implementation](docs/V1_IMPLEMENTATION.md) for configuration and workflow details.
 
-## Learn more
+## Local backend data
 
-To learn more about developing your project with Expo, look at the following resources:
+Run the normal API from the sibling backend repository:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```sh
+cd ../zawana-web-app/backend
+npm run dev
+```
 
-## Join the community
+It uses that backend's configured local database and listens on port 8000. Use these development values so web and Android reach that same backend:
 
-Join our community of developers creating universal apps.
+```dotenv
+EXPO_PUBLIC_API_URL=http://localhost:8000
+EXPO_PUBLIC_ANDROID_API_URL=http://10.0.2.2:8000
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+`10.0.2.2` is the Android emulator's route to the host computer. It reaches the same backend and database as the browser's `localhost:8000`; it is not a separate API server. The Android override also applies to relative image URLs and should be unset for preview/production builds. Physical devices need a reachable LAN or HTTPS backend URL.
+
+```sh
+npx expo start --dev-client --localhost --port 8081
+```
+
+Open `http://localhost:8081/sign-in` for the browser preview. The separate Zawana website uses `VITE_API_URL=http://localhost:8000/api`, so both apps read the same database when signed in to the same account. Native notification permissions and photo pickers follow Android or iOS behavior.
+
+Courses load from `/api/private-courses`; membership packages and the member's enrollments load from `/api/member/dashboard`.
+
+Do not use `scripts/qa/local-acceptance-backend.cjs` for normal app browsing. It creates a temporary fixture database on port 18000 and refuses port 8000. The mutating acceptance script also rejects port 8000, protecting the normal development data.

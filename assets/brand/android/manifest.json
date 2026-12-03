@@ -1,0 +1,45 @@
+{
+  "source": "assets/zawana logo png.png",
+  "sourceSha256": "557804d5ae04abb4d4ebbb583001c5ecd9b84bdbbbc8788963df30ba3d6c7d43",
+  "guideline": "assets/Brand Guideline Arena.pdf, pages 3\u20136",
+  "background": "#FFFFFF",
+  "nativeAccent": "#161442",
+  "adaptiveSafeZoneDiameter": 0.6111111111111112,
+  "assets": {
+    "adaptive-foreground.png": {
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "19a9848a2815993588b3554ee53d9ba58ddb169057a9fff4e85e6e6c64b92d2a"
+    },
+    "adaptive-monochrome.png": {
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "b83c09f2331fafde67d42b5ba226e37144ccc11cd82be15ec0eddb2f7d0afcce"
+    },
+    "icon.png": {
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "aed993b9dcd451b31ad83138b0617408354e1ec5d08e078cdfa0938d0ebf5c88"
+    },
+    "notification.png": {
+      "size": [
+        96,
+        96
+      ],
+      "sha256": "c200207b1292a600418bfeb31385dde9a96ef19e70e6f4a0a5692291bb480237"
+    },
+    "splash.png": {
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "1209ba0244a09c5f241a9cca98d6af6fa12324c9308a87dc1c610cd21e1c53ed"
+    }
+  }
+}

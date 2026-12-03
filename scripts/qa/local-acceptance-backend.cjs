@@ -1,0 +1,23 @@
+/** Isolated acceptance API only. Port 8000 is reserved for the normal development backend. */
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
+const { execFileSync, spawn } = require('node:child_process');
+const backend = path.resolve('../zawana-web-app/backend');
+const qaPort = Number(process.env.MOBILE_QA_PORT || 18000);
+if (!Number.isInteger(qaPort) || qaPort < 1024 || qaPort > 65535 || qaPort === 8000) throw Error('Use a dedicated QA port; localhost:8000 belongs to the normal backend.');
+const qaOrigin = `http://localhost:${qaPort}`;
+const environment = require(path.join(backend,'node_modules/dotenv')).parse(fs.readFileSync(path.join(backend,'.env')));
+if (!environment.DATABASE_URL?.startsWith('file:')) throw Error('This acceptance launcher only clones a local SQLite database.');
+const source = path.resolve(path.join(backend,'prisma'),environment.DATABASE_URL.slice(5));
+const work = fs.mkdtempSync(path.join(os.tmpdir(),'zawana-local-acceptance-')), database = path.join(work,'qa.db'), client=path.join(work,'client');
+fs.writeFileSync(path.join(work,'package.json'),JSON.stringify({private:true}));fs.symlinkSync(path.join(backend,'node_modules'),path.join(work,'node_modules'),'dir');
+const schema=fs.readFileSync(path.join(backend,'prisma/schema.prisma'),'utf8').replace('provider = "prisma-client-js"',`provider = "prisma-client-js"\n  output = "${client}"`);
+fs.writeFileSync(path.join(work,'schema.prisma'),schema);
+const env={...process.env,DATABASE_URL:`file:${database}`,PRISMA_GENERATE_SKIP_AUTOINSTALL:'true',AUTH_MODE:'database',NODE_ENV:'development',PORT:String(qaPort),CLIENT_URL:'http://localhost:8093,http://127.0.0.1:8093',PUBLIC_API_URL:qaOrigin,PUSH_VAPID_PUBLIC_KEY:'',PUSH_VAPID_PRIVATE_KEY:'',NATIVE_PUSH_ENABLED:'true',EXPO_PUSH_PROJECT_ID:'104df23b-6450-4217-be6c-7d1ecf98689f'};
+const cli=name=>path.join(backend,'node_modules/.bin',name);
+execFileSync(cli('prisma'),['generate','--schema',path.join(work,'schema.prisma')],{cwd:backend,env,stdio:'inherit'});
+fs.writeFileSync(path.join(work,'runtime-tsconfig.json'),JSON.stringify({extends:path.join(backend,'tsconfig.json'),compilerOptions:{paths:{'@prisma/client':[path.join(client,'index.js')]}}}));
+env.LOCAL_ACCEPTANCE_SOURCE=source;env.NATIVE_PUSH_TEST_CLIENT=client;
+execFileSync(cli('tsx'),['--tsconfig',path.join(work,'runtime-tsconfig.json'),'tests/mobile-v1-local-fixture.ts'],{cwd:backend,env,stdio:'inherit'});
+fs.writeFileSync('/tmp/zawana-local-acceptance-manifest.json',JSON.stringify({work,database,client,originalUnmodified:true,baseUrl:qaOrigin+'/api'}));
+const child=spawn(cli('tsx'),['--tsconfig',path.join(work,'runtime-tsconfig.json'),'src/server.ts'],{cwd:backend,env,stdio:'inherit'});
+const stop=()=>{child.kill('SIGTERM');};process.on('SIGINT',stop);process.on('SIGTERM',stop);child.on('exit',code=>{process.exitCode=code||0});

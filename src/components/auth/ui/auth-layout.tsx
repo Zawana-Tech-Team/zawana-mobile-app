@@ -1,6 +1,4 @@
-import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from "react";
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -13,19 +11,18 @@ import {
   View,
   useWindowDimensions,
   type StyleProp,
-  type ViewStyle
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
-
-import { PrimaryButton } from './auth-button';
-import { ProgressIndicator } from './auth-feedback';
-import { AuthIcon } from './auth-icon';
-import { BrandLogo } from './brand-logo';
-import { authColors, authText } from './tokens';
-
-type AuthVariant = 'photo' | 'plain';
-
+  type ViewStyle,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated, { useReducedMotion } from "react-native-reanimated";
+import Svg, { Path } from "react-native-svg";
+import { pageEntrance } from "@/design/motion";
+import { PrimaryButton } from "./auth-button";
+import { ProgressIndicator } from "./auth-feedback";
+import { AuthIcon } from "./auth-icon";
+import { AuthScene, type AuthSceneKind } from "./auth-scene";
+import { authColors, authText } from "./tokens";
+type AuthVariant = "photo" | "plain";
 export type AuthLayoutProps = {
   children: ReactNode;
   title?: string;
@@ -40,58 +37,67 @@ export type AuthLayoutProps = {
   footer?: ReactNode;
   testID?: string;
   childrenSpacing?: number;
+  scene?: AuthSceneKind;
+  eyebrow?: string;
+  action?: ReactNode;
+  busy?: boolean;
 };
-
-export function AuthBackground({ variant = 'plain' }: { variant?: AuthVariant }) {
+export function AuthBackground({
+  variant = "plain",
+}: {
+  variant?: AuthVariant;
+}) {
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {variant === 'photo' ? (
-        <View style={styles.photoFrame}>
-          <Image
-            source={require('../../../../assets/auth/welcome-building.png')}
-            contentFit="cover"
-            contentPosition="bottom"
-            style={StyleSheet.absoluteFill}
-            accessible={false}
-          />
-          <LinearGradient
-            colors={[
-              authColors.paper,
-              'rgba(255,254,252,0.98)',
-              'rgba(255,254,252,0.45)',
-              'rgba(255,254,252,0)'
-            ]}
-            locations={[0, 0.15, 0.43, 0.74]}
-            style={StyleSheet.absoluteFill}
-          />
-        </View>
-      ) : (
-        <Svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="none" accessible={false}>
-          <Path d="M390 280C282 490 100 637 0 792V844H390Z" fill="#F8F4EA" fillOpacity={0.48} />
-          <Path d="M390 620C284 731 134 789 0 844H390Z" fill="#F1E9D8" fillOpacity={0.32} />
-        </Svg>
-      )}
+    <View
+      pointerEvents="none"
+      accessible={false}
+      style={StyleSheet.absoluteFill}
+    >
+      <Svg
+        width="100%"
+        height="100%"
+        viewBox="0 0 390 844"
+        preserveAspectRatio="none"
+      >
+        <Path
+          d="M390 0H250C312 48 350 119 390 170Z"
+          fill="#F0E9DA"
+          opacity={variant === "photo" ? 0.7 : 0.4}
+        />
+      </Svg>
     </View>
   );
 }
-
-export function AuthHeader({ onBack, onHelp }: { onBack?: () => void; onHelp: () => void }) {
+export function AuthHeader({
+  onBack,
+  onHelp,
+  busy = false,
+}: {
+  onBack?: () => void;
+  onHelp: () => void;
+  busy?: boolean;
+}) {
   return (
-    <View style={styles.header}>
+    <View style={s.header}>
       {onBack ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Go back"
+          disabled={busy}
+          accessibilityState={{ disabled: busy }}
           onPress={() => {
             Keyboard.dismiss();
             onBack();
           }}
-          style={styles.headerButton}
+          style={s.headerButton}
           testID="auth-back"
         >
-          <AuthIcon name="back" size={24} />
+          <AuthIcon name="back" size={21} />
         </Pressable>
-      ) : <View style={styles.headerButton} />}
+      ) : (
+        <View style={s.headerButton} />
+      )}
+      <Text style={s.wordmark}>THE ZAWANA</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Get help with your account"
@@ -99,16 +105,14 @@ export function AuthHeader({ onBack, onHelp }: { onBack?: () => void; onHelp: ()
           Keyboard.dismiss();
           onHelp();
         }}
-        style={styles.helpButton}
+        style={s.headerButton}
         testID="auth-help"
       >
-        <Text style={styles.helpText}>Need Help?</Text>
-        <AuthIcon name="help" size={21} />
+        <AuthIcon name="help" size={21} color={authColors.muted} />
       </Pressable>
     </View>
   );
 }
-
 export function AuthLayout({
   children,
   title,
@@ -116,114 +120,208 @@ export function AuthLayout({
   centered = false,
   onBack,
   onHelp,
-  variant = 'plain',
+  variant = "plain",
   progress,
-  logoSize = 140,
   contentStyle,
   footer,
   testID,
-  childrenSpacing = 22
+  childrenSpacing = 26,
+  scene = "phone",
+  eyebrow = "YOUR CLUB. YOUR NEXT CHAPTER.",
+  action,
+  busy = false,
 }: AuthLayoutProps) {
-  const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets(),
+    { height, fontScale } = useWindowDimensions(),
+    reduced = useReducedMotion();
   const [helpVisible, setHelpVisible] = useState(false);
-  const scale = Math.min(width, 460) / 390;
-  const top = Math.max(insets.top + 2, 46 * scale);
-
   return (
-    <View style={styles.root}>
+    <View style={s.root}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboard}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={s.keyboard}
       >
-        <View style={styles.screen} testID={testID}>
+        <View style={[s.screen, { paddingTop: insets.top }]} testID={testID}>
           <AuthBackground variant={variant} />
+          <AuthHeader
+            onBack={onBack}
+            onHelp={onHelp ?? (() => setHelpVisible(true))}
+            busy={busy}
+          />
           <ScrollView
             bounces={false}
-            showsVerticalScrollIndicator={false}
+            showsVerticalScrollIndicator
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-            contentContainerStyle={{ minHeight: height, paddingBottom: Math.max(insets.bottom + 22, 28) }}
+            keyboardDismissMode={
+              Platform.OS === "ios" ? "interactive" : "on-drag"
+            }
+            contentContainerStyle={s.scroll}
           >
-            <View style={{ paddingTop: top }}>
-              <AuthHeader onBack={onBack} onHelp={onHelp ?? (() => setHelpVisible(true))} />
-              <BrandLogo size={logoSize * scale} style={{ marginTop: -22 * scale }} />
-            </View>
-            <View style={[styles.content, { paddingTop: 42 * scale }, contentStyle]}>
-              {progress ? <ProgressIndicator step={progress.step} total={progress.total} style={{ marginBottom: 26 }} /> : null}
-              {title ? <Text accessibilityRole="header" style={[authText.title, centered ? styles.centered : null]}>
-                {title}
-              </Text> : null}
-              {description ? <Text style={[authText.body, styles.description, centered ? styles.centered : null]}>
-                {description}
-              </Text> : null}
-              <View style={{ marginTop: title || description ? childrenSpacing : 0 }}>{children}</View>
-            </View>
-            {footer ? <View style={styles.footer}>{footer}</View> : null}
+            <Animated.View
+              entering={reduced ? undefined : pageEntrance}
+              style={[s.content, contentStyle]}
+            >
+              <AuthScene
+                kind={scene}
+                compact={height < 720 || fontScale > 1.3 || !!progress}
+              />
+              {progress ? (
+                <ProgressIndicator
+                  step={progress.step}
+                  total={progress.total}
+                  style={{ marginBottom: 20 }}
+                />
+              ) : (
+                <Text style={[s.eyebrow, centered && s.centered]}>
+                  {eyebrow}
+                </Text>
+              )}
+              {title ? (
+                <Text
+                  accessibilityRole="header"
+                  style={[authText.title, centered && s.centered]}
+                >
+                  {title}
+                </Text>
+              ) : null}
+              {description ? (
+                <Text
+                  style={[authText.body, s.description, centered && s.centered]}
+                >
+                  {description}
+                </Text>
+              ) : null}
+              <View
+                style={{
+                  marginTop: title || description ? childrenSpacing : 0,
+                }}
+              >
+                {children}
+              </View>
+            </Animated.View>
+            {footer ? <View style={s.footer}>{footer}</View> : null}
           </ScrollView>
+          {action ? (
+            <View
+              style={[
+                s.action,
+                { paddingBottom: Math.max(14, insets.bottom + 8) },
+              ]}
+            >
+              {action}
+            </View>
+          ) : (
+            <View style={{ height: Math.max(18, insets.bottom) }} />
+          )}
         </View>
       </KeyboardAvoidingView>
-      {helpVisible ? <Modal transparent visible animationType="fade" onRequestClose={() => setHelpVisible(false)}>
-        <View
-          style={[
-            styles.modalBackdrop,
-            { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }
-          ]}
+      {helpVisible ? (
+        <Modal
+          transparent
+          visible
+          animationType={reduced ? "none" : "fade"}
+          onRequestClose={() => setHelpVisible(false)}
         >
           <View
-            accessibilityViewIsModal
-            style={[styles.modalCard, { maxHeight: height - insets.top - insets.bottom - 48 }]}
+            style={[
+              s.backdrop,
+              {
+                paddingTop: insets.top + 24,
+                paddingBottom: insets.bottom + 24,
+              },
+            ]}
           >
-            <ScrollView contentContainerStyle={{ padding: 24 }} keyboardShouldPersistTaps="handled">
-              <Text accessibilityRole="header" style={styles.modalTitle}>Need a hand?</Text>
-              <Text style={[authText.body, { marginTop: 12, marginBottom: 22 }]}>Check that your phone number is correct and that you can receive verification messages. If you cannot access your account, contact ZAWANA staff through the official support channel you already use.</Text>
-              <PrimaryButton label="Got it" arrow={false} onPress={() => setHelpVisible(false)} />
-            </ScrollView>
+            <View
+              accessibilityViewIsModal
+              onAccessibilityEscape={() => setHelpVisible(false)}
+              style={[
+                s.modal,
+                { maxHeight: height - insets.top - insets.bottom - 48 },
+              ]}
+            >
+              <ScrollView
+                contentContainerStyle={{ padding: 26, gap: 20 }}
+                keyboardShouldPersistTaps="handled"
+              >
+                <AuthIcon name="help" color={authColors.goldDark} size={30} />
+                <Text accessibilityRole="header" style={authText.title}>
+                  Need a hand?
+                </Text>
+                <Text style={authText.body}>
+                  Check your phone number and that you can receive SMS messages.
+                  For help recovering your account, contact ZAWANA staff through
+                  your usual support channel.
+                </Text>
+                <PrimaryButton
+                  label="Got it"
+                  arrow={false}
+                  onPress={() => setHelpVisible(false)}
+                />
+              </ScrollView>
+            </View>
           </View>
-        </View>
-      </Modal> : null}
+        </Modal>
+      ) : null}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  root: { flex: 1, alignItems: 'center', backgroundColor: authColors.paper },
-  keyboard: { flex: 1, width: '100%', maxWidth: 460 },
-  screen: { flex: 1, overflow: 'hidden', backgroundColor: authColors.paper },
+const s = StyleSheet.create({
+  root: { flex: 1, alignItems: "center", backgroundColor: authColors.paper },
+  keyboard: { flex: 1, width: "100%", maxWidth: 480 },
+  screen: { flex: 1, overflow: "hidden", backgroundColor: authColors.paper },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    height: 44
+    height: 60,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
-  headerButton: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
-  helpButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  helpText: { fontSize: 14, color: authColors.navy },
-  content: { paddingHorizontal: 26 },
-  centered: { textAlign: 'center' },
-  description: { marginTop: 8 },
-  footer: {
-    flexGrow: 1,
-    justifyContent: 'flex-end',
-    paddingHorizontal: 28,
-    paddingTop: 34,
-    minHeight: 150
+  headerButton: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  photoFrame: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '58%' },
-  modalBackdrop: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(16,23,71,0.28)',
-    paddingHorizontal: 24
+  wordmark: {
+    fontSize: 11,
+    letterSpacing: 2.2,
+    fontWeight: "700",
+    color: authColors.navy,
   },
-  modalCard: {
-    width: '100%',
-    maxWidth: 390,
-    borderRadius: 22,
+  scroll: { flexGrow: 1, paddingBottom: 18 },
+  content: { paddingHorizontal: 26, paddingTop: 4 },
+  eyebrow: {
+    fontSize: 9,
+    lineHeight: 15,
+    letterSpacing: 1.8,
+    fontWeight: "600",
+    color: authColors.goldDark,
+    marginTop: 14,
+    marginBottom: 12,
+  },
+  centered: { textAlign: "center" },
+  description: { marginTop: 10 },
+  footer: { paddingHorizontal: 26, paddingTop: 28, marginTop: "auto" },
+  action: {
+    paddingHorizontal: 24,
+    paddingTop: 14,
+    gap: 10,
+    borderTopWidth: 1,
+    borderColor: "#E9E8DF",
     backgroundColor: authColors.paper,
-    overflow: 'hidden'
   },
-  modalTitle: { color: authColors.navy, fontSize: 23, lineHeight: 30, fontWeight: '700' },
+  backdrop: {
+    flex: 1,
+    paddingHorizontal: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#24271F66",
+  },
+  modal: {
+    width: "100%",
+    maxWidth: 390,
+    borderRadius: 28,
+    backgroundColor: authColors.paper,
+    overflow: "hidden",
+  },
 });

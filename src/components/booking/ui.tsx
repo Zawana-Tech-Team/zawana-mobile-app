@@ -1,11 +1,10 @@
+import { LocalizedText as Text } from "@/localization/provider";
 import type { ReactNode } from "react";
 import { router } from "expo-router";
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,6 +16,9 @@ import { AuthIcon } from "@/components/auth/ui/auth-icon";
 import { authColors } from "@/components/auth/ui/tokens";
 import { PrimaryButton } from "@/components/auth/ui/auth-button";
 import { BrandLogo } from "@/components/auth/ui/brand-logo";
+import { MemberNavigation } from "@/components/member/ui";
+import { OverflowScrollView } from "../shared/overflow-scroll-view";
+import { pageEntrance } from '@/design/motion';
 
 export const colors = {
   ...authColors,
@@ -36,6 +38,9 @@ export function Frame({
   navigation = false,
   testID,
   brandHeader = false,
+  activeTab = "Book",
+  actionSummary,
+  actionControl,
 }: {
   title: string;
   children: ReactNode;
@@ -46,6 +51,9 @@ export function Frame({
   navigation?: boolean;
   testID: string;
   brandHeader?: boolean;
+  activeTab?: string;
+  actionSummary?: ReactNode;
+  actionControl?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   return (
@@ -76,13 +84,13 @@ export function Frame({
           )}
           <View style={ui.iconButton} />
         </View>
-        <ScrollView
+        <OverflowScrollView
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={ui.content}
         >
-          {children}
-        </ScrollView>
+          <Animated.View entering={pageEntrance} style={{ gap: 18 }}>{children}</Animated.View>
+        </OverflowScrollView>
         {action && actionLabel ? (
           <View
             style={[
@@ -90,7 +98,8 @@ export function Frame({
               { paddingBottom: navigation ? 12 : Math.max(insets.bottom, 16) },
             ]}
           >
-            <View
+            {actionSummary}
+            {actionControl ?? <View
               style={[ui.primary, { opacity: disabled || busy ? 0.55 : 1 }]}
             >
               <PrimaryButton
@@ -102,45 +111,10 @@ export function Frame({
                 style={ui.primary}
                 testID="booking-primary"
               />
-            </View>
+            </View>}
           </View>
         ) : null}
-        {navigation ? (
-          <View
-            style={[
-              ui.navigation,
-              { paddingBottom: Math.max(insets.bottom, 10) },
-            ]}
-          >
-            {[
-              {
-                name: "Home",
-                route: "/(member)/home" as const,
-                icon: "home" as const,
-              },
-              {
-                name: "Book",
-                route: "/(member)/book" as const,
-                icon: "calendar" as const,
-              },
-              {
-                name: "My Bookings",
-                route: "/(member)/bookings" as const,
-                icon: "badminton" as const,
-              },
-            ].map((item) => (
-              <Pressable
-                key={item.name}
-                accessibilityRole="button"
-                onPress={() => router.replace(item.route)}
-                style={ui.navItem}
-              >
-                <AuthIcon name={item.icon} />
-                <Text style={ui.navText}>{item.name}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
+        {navigation ? <MemberNavigation activeTab={activeTab} /> : null}
       </View>
     </View>
   );
@@ -167,15 +141,18 @@ export function LinkButton({
   label,
   onPress,
   testID,
+  accessibilityLabel,
 }: {
   label: string;
   onPress: () => void;
   testID?: string;
+  accessibilityLabel?: string;
 }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       style={ui.linkButton}
       testID={testID}
     >
@@ -221,10 +198,9 @@ export function Feedback({
 export function PaymentNotice() {
   return (
     <View style={ui.notice}>
-      <Text style={ui.noticeTitle}>Booking & payment together</Text>
+      <Text style={ui.noticeTitle}>Simulated payment</Text>
       <Text style={ui.noticeBody}>
-        Confirming your rental saves the booking and simulated payment together.
-        No separate payment step or external charge is required.
+        Confirming records a simulated payment and reserves your selected sessions. No real money is charged.
       </Text>
     </View>
   );
@@ -338,20 +314,6 @@ export const ui = StyleSheet.create({
   legendItem: { flexDirection: "row", gap: 6, alignItems: "center" },
   dot: { width: 14, height: 14, borderRadius: 7 },
   legendText: { fontSize: 12, color: colors.muted },
-  navigation: {
-    flexDirection: "row",
-    borderTopWidth: 1,
-    borderColor: "#ECEEF4",
-    paddingTop: 8,
-  },
-  navItem: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 48,
-    gap: 4,
-  },
-  navText: { fontSize: 11, color: colors.navy },
   badge: {
     backgroundColor: colors.amber,
     paddingHorizontal: 10,

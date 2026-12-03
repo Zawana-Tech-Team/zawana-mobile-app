@@ -1,12 +1,6 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import {
-  Keyboard,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useRegistrationDraft } from "@/auth/registration-draft";
 import { useAuth } from "@/auth/auth-provider";
@@ -25,10 +19,13 @@ export function IdentifierScreen({ signup = false }: { signup?: boolean }) {
   const { draft, update } = useRegistrationDraft();
   const auth = useAuth();
   const task = useFormTask();
-  const [channel, setChannel] = useState<"phone" | "email">("phone");
+  const params = useLocalSearchParams<{ channel?: string }>();
+  const [channel, setChannel] = useState<"phone" | "email">(
+    params.channel === "email" ? "email" : "phone",
+  );
   const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const title = signup ? "Sign Up" : "Sign In";
+  const title = signup ? "Join the club." : "Welcome back.";
   const submit = () =>
     task.run(async () => {
       Keyboard.dismiss();
@@ -47,8 +44,10 @@ export function IdentifierScreen({ signup = false }: { signup?: boolean }) {
         if (status === null) router.push("/verify");
         else if (status === "profile-required")
           router.replace("/create-account");
-        else if (status === "password-required" || status === "link-required")
-          router.replace("/password");
+        else if (status === "link-required")
+          throw new Error(
+            "This phone number has conflicting account details. Contact ZAWANA support.",
+          );
         else if (status === "registration-password-required")
           router.replace("/set-password");
         else if (status !== "authenticated")
@@ -61,9 +60,17 @@ export function IdentifierScreen({ signup = false }: { signup?: boolean }) {
         setError("Enter a valid email address.");
         return;
       }
-      const existing = await auth.api.accountCheck({ email: draft.email.trim().toLowerCase() });
-      if (signup && existing.emailExists) throw new Error("This email already has a ZAWANA account. Sign in instead.");
-      if (!signup && !existing.emailExists) throw new Error("No ZAWANA account uses this email. Create an account first.");
+      const existing = await auth.api.accountCheck({
+        email: draft.email.trim().toLowerCase(),
+      });
+      if (signup && existing.emailExists)
+        throw new Error(
+          "This email already has a ZAWANA account. Sign in instead.",
+        );
+      if (!signup && !existing.emailExists)
+        throw new Error(
+          "No ZAWANA account uses this email. Create an account first.",
+        );
       router.push(signup ? "/profile-setup" : "/password");
     });
   return (
@@ -71,8 +78,21 @@ export function IdentifierScreen({ signup = false }: { signup?: boolean }) {
       title={title}
       description={
         channel === "phone"
-          ? `Enter your phone number\nto ${signup ? "create" : "access"} your ZAWANA account.`
-          : `Enter your email address\nto ${signup ? "create" : "access"} your ZAWANA account.`
+          ? "Enter your number. We’ll send an SMS code."
+          : signup
+            ? "Start with your email, then add your details."
+            : "Use the email linked to your ZAWANA account."
+      }
+      scene={channel === "phone" ? "phone" : "password"}
+      eyebrow={signup ? "CREATE AN ACCOUNT" : "SIGN IN"}
+      busy={task.loading}
+      action={
+        <PrimaryButton
+          label={channel === "phone" ? "Send Verification Code" : "Continue"}
+          onPress={submit}
+          loading={task.loading}
+          testID="identifier-submit"
+        />
       }
       variant="photo"
       onBack={() => {
@@ -87,8 +107,14 @@ export function IdentifierScreen({ signup = false }: { signup?: boolean }) {
       testID={signup ? "sign-up-screen" : "sign-in-screen"}
     >
       {channel === "phone" ? (
+        <Text style={styles.fieldLabel}>Mobile number</Text>
+      ) : null}
+      {channel === "phone" ? (
         <View style={styles.phoneRow}>
-          <View accessibilityLabel="Myanmar country calling code +95" style={styles.country}>
+          <View
+            accessibilityLabel="Myanmar country calling code +95"
+            style={styles.country}
+          >
             <View style={styles.flag}>
               <View style={{ flex: 1, backgroundColor: "#FECB00" }} />
               <View style={{ flex: 1, backgroundColor: "#34B233" }} />
@@ -100,7 +126,10 @@ export function IdentifierScreen({ signup = false }: { signup?: boolean }) {
             style={{ flex: 1 }}
             value={phone}
             editable={!task.loading}
-            onChangeText={setPhone}
+            onChangeText={(value) => {
+              setPhone(value);
+              setError(null);
+            }}
             placeholder="9 421 234 567"
             accessibilityLabel="Phone number"
             keyboardType="phone-pad"
@@ -112,6 +141,7 @@ export function IdentifierScreen({ signup = false }: { signup?: boolean }) {
         </View>
       ) : (
         <AuthTextInput
+          editable={!task.loading}
           value={draft.email}
           onChangeText={(email) => update({ email })}
           label="Email address"
@@ -125,25 +155,44 @@ export function IdentifierScreen({ signup = false }: { signup?: boolean }) {
         />
       )}
       <AuthErrorMessage message={error ?? task.error} />
-      <PrimaryButton
-        label={channel === "phone" ? "Send Verification Code" : "Continue"}
-        onPress={submit}
-        loading={task.loading}
-        testID="identifier-submit"
-      />
       <Pressable
         accessibilityRole="button"
-        onPress={() => {
-          void auth.cancelPhoneOtp();
-          setChannel(channel === "phone" ? "email" : "phone");
-          setError(null);
-        }}
+        disabled={task.loading}
+        onPress={() =>
+          void task.run(async () => {
+            await auth.cancelPhoneOtp();
+            setChannel(channel === "phone" ? "email" : "phone");
+            setError(null);
+          })
+        }
         style={styles.alternative}
       >
         <Text style={styles.link}>
           {channel === "phone"
-            ? "Use your existing email account"
+            ? signup
+              ? "Continue with email"
+              : "Use your existing email account"
             : "Use phone number"}
+        </Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        disabled={task.loading}
+        onPress={() =>
+          void task.run(async () => {
+            await auth.cancelPhoneOtp();
+            router.replace({
+              pathname: signup ? "/sign-in" : "/sign-up",
+              params: { channel },
+            });
+          })
+        }
+        style={styles.alternative}
+      >
+        <Text style={{ color: authColors.muted, fontSize: 13 }}>
+          {signup
+            ? "Already a member? Sign in"
+            : "New to ZAWANA? Create account"}
         </Text>
       </Pressable>
     </AuthLayout>
@@ -151,12 +200,18 @@ export function IdentifierScreen({ signup = false }: { signup?: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  phoneRow: { flexDirection: "row", gap: 10, marginBottom: 20 },
+  fieldLabel: {
+    color: authColors.navy,
+    fontSize: 13,
+    fontWeight: "500",
+    marginBottom: 9,
+  },
+  phoneRow: { flexDirection: "row", gap: 10, marginBottom: 8 },
   country: {
     borderWidth: 1,
     borderColor: authColors.outline,
-    borderRadius: 10,
-    minHeight: 56,
+    borderRadius: 16,
+    minHeight: 60,
     paddingHorizontal: 12,
     flexDirection: "row",
     gap: 9,
@@ -174,6 +229,6 @@ const styles = StyleSheet.create({
   link: {
     color: authColors.goldDark,
     fontSize: 14,
-    textDecorationLine: "underline",
+    fontWeight: "600",
   },
 });

@@ -8,10 +8,10 @@ test('native confirmation sends explicit intent to the shared API and validates 
   let calls = 0;
   const api = createAuthApi({ baseUrl: 'https://api.example.test/api', getIdToken: async () => 'test-session', fetchImpl: async (url, options) => {
     calls++; assert.equal(url, 'https://api.example.test/api/payments/confirm'); assert.equal(options?.method, 'POST');
-    assert.deepEqual(JSON.parse(String(options?.body)), { resourceType: 'booking', resourceId: 'booking-1', confirmed: true });
-    return json({ transaction: { id: 'receipt-1', status: 'paid' }, message: 'Simulated payment confirmed.' });
+    assert.deepEqual(JSON.parse(String(options?.body)), { resourceType: 'booking', resourceId: 'booking-1', confirmed: true, method: 'Manual (simulated)' });
+    return json({ transaction: { id: 'receipt-1', status: 'paid', item: 'Court rental', date: '2026-12-03', createdAt: '2026-12-03T00:00:00.000Z', finalAmount: 20000, paymentMethod: 'Manual (simulated)', confirmationMode: 'simulated', resourceType: 'booking', resourceId: 'booking-1' }, message: 'Simulated payment confirmed.' });
   } });
-  assert.deepEqual(await api.confirmBookingPayment('booking-1'), { transactionId: 'receipt-1', message: 'Simulated payment confirmed.' });
+  assert.deepEqual(await api.confirmBookingPayment('booking-1'), { transaction: { id: 'receipt-1', status: 'paid', item: 'Court rental', date: '2026-12-03', createdAt: '2026-12-03T00:00:00.000Z', finalAmount: 20000, paymentMethod: 'Manual (simulated)', confirmationMode: 'simulated', resourceType: 'booking', resourceId: 'booking-1' } });
   assert.equal(calls, 1);
 });
 test('native confirmation rejects pending receipts and backend failure instead of reporting paid', async () => {

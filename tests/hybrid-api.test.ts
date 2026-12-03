@@ -74,24 +74,26 @@ test("Google and Apple proofs are explicit and cannot replace the business acces
   access = "";
 });
 
-test("phone OTP returns only a challenge; password endpoint receives its capability", async () => {
+test("phone OTP exchanges its challenge for an application session without a password", async () => {
   const api = createAuthApi({
     baseUrl: "http://localhost:8000",
     getIdToken: async () => {
       throw Error("No application session");
     },
     fetchImpl: async (url, options) => {
-      if (String(url).endsWith("/mobile/challenge"))
+      if (String(url).endsWith("/mobile/challenge")) {
+        assert.equal(new Headers(options?.headers).get("Authorization"), "Bearer firebase-phone-token");
         return json({
           challengeToken: "c".repeat(43),
           expiresAt: new Date(Date.now() + 300_000).toISOString(),
-          next: "password",
+          next: "session",
           phone: "+959421234567",
         });
+      }
+      assert.equal(url, "http://localhost:8000/api/auth/mobile/phone-login");
       assert.equal(new Headers(options?.headers).has("Authorization"), false);
       assert.deepEqual(JSON.parse(options?.body as string), {
         challengeToken: "c".repeat(43),
-        password: "Password1!",
         remember: true,
       });
       return json(session());
@@ -99,8 +101,53 @@ test("phone OTP returns only a challenge; password endpoint receives its capabil
   });
   const proof = await api.phoneChallenge("firebase-phone-token", "signin");
   assert.equal("accessToken" in proof, false);
-  const result = await api.phonePassword(proof.challengeToken, "Password1!");
+  const result = await api.phoneLogin(proof.challengeToken);
   assert.equal(result.user.id, "canonical-user");
+});
+
+test("phone session exchange rejects expired proofs and malformed sessions without falling back to a password", async () => {
+  for (const [body, status, code] of [
+    [{ code: "CHALLENGE_EXPIRED" }, 401, "expiredVerification"],
+    [{ ...session(), accessToken: "invalid" }, 200, "invalidResponse"],
+  ] as const) {
+    let calls = 0;
+    const api = createAuthApi({
+      baseUrl: "http://localhost:8000",
+      getIdToken: async () => { throw Error("No application session"); },
+      fetchImpl: async (url) => {
+        calls++;
+        assert.equal(url, "http://localhost:8000/api/auth/mobile/phone-login");
+        return json(body, status);
+      },
+    });
+    await assert.rejects(api.phoneLogin("c".repeat(43)), { code });
+    assert.equal(calls, 1);
+  }
+});
+
+test("phone sign-in never accepts a backend instruction to request a password or link an account", async () => {
+  for (const next of ["password", "link-account", "registration"]) {
+    const api = createAuthApi({
+      baseUrl: "http://localhost:8000",
+      getIdToken: async () => { throw Error("No application session"); },
+      fetchImpl: async () => json({ challengeToken: "c".repeat(43), phone: "+959421234567", expiresAt: new Date(Date.now() + 300_000).toISOString(), next }),
+    });
+    await assert.rejects(api.phoneChallenge("phone-proof", "signin"), { code: "invalidResponse" });
+  }
+});
+
+test("phone account conflicts show support guidance instead of password or linking instructions", async () => {
+  const api = createAuthApi({
+    baseUrl: "http://localhost:8000",
+    getIdToken: async () => "",
+    fetchImpl: async () => json({ code: "PHONE_ACCOUNT_CONFLICT" }, 409),
+  });
+  await assert.rejects(api.phoneLogin("c".repeat(43)), (error: unknown) => {
+    assert(error instanceof Error);
+    assert.match(error.message, /support/);
+    assert.doesNotMatch(error.message, /password|link/i);
+    return true;
+  });
 });
 
 test("invalid password is not retried or converted into session restoration", async () => {
@@ -124,11 +171,10 @@ test("invalid password is not retried or converted into session restoration", as
   assert.equal(refresh, 0);
 });
 
-test("provider onboarding and phone/password states cannot enter Home", async () => {
+test("provider onboarding and account linking cannot enter Home", async () => {
   const user = session().user;
   for (const status of [
     "profile-required",
-    "password-required",
     "link-required",
     "registration-password-required",
   ] as const) {

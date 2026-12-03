@@ -38,6 +38,14 @@ export class ApplicationRuntime {
   set<K extends keyof RuntimeState>(key: K, value: RuntimeState[K]) {
     this.data[key] = value;
   }
+  runRefresh(action: () => Promise<void>): Promise<void> {
+    if (this.data.refreshFlight) return this.data.refreshFlight;
+    const flight = Promise.resolve().then(action).finally(() => {
+      if (this.data.refreshFlight === flight) this.data.refreshFlight = null;
+    });
+    this.data.refreshFlight = flight;
+    return flight;
+  }
   invalidate() {
     this.data.generation++;
   }

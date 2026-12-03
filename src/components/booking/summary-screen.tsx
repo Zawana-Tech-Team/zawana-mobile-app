@@ -1,5 +1,6 @@
+import { LocalizedTextInput as TextInput, LocalizedText as Text } from "@/localization/provider";
 import { router } from "expo-router";
-import { StyleSheet, Text, TextInput, View, Pressable } from "react-native";
+import { StyleSheet,   View, Pressable} from "react-native";
 import { useBooking } from "@/booking/provider";
 import { money, total } from "@/booking/domain";
 import { SelectionCard } from "./selection-card";

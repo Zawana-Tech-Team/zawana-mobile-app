@@ -1,8 +1,8 @@
 node_modules/
-.git/
+.git
 .expo/
-android/
-ios/
+/android/
+/ios/
 artifacts/
 development/
 tests/

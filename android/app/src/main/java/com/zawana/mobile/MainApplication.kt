@@ -29,6 +29,14 @@ class MainApplication : Application(), ReactApplication {
 
   override fun onCreate() {
     super.onCreate()
+// @generated begin zawana-notification-channel - expo prebuild (DO NOT MODIFY) sync-87431851e78cb6634024051e28ff64335bb33ae4
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+      val manager = getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+      val channel = android.app.NotificationChannel("zawana_updates", "ZAWANA updates", android.app.NotificationManager.IMPORTANCE_DEFAULT)
+      channel.description = "Booking and club updates from ZAWANA"
+      manager.createNotificationChannel(channel)
+    }
+// @generated end zawana-notification-channel
     DefaultNewArchitectureEntryPoint.releaseLevel = try {
       ReleaseLevel.valueOf(BuildConfig.REACT_NATIVE_RELEASE_LEVEL.uppercase())
     } catch (e: IllegalArgumentException) {

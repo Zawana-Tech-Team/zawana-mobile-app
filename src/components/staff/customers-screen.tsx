@@ -1,0 +1,10 @@
+import { LocalizedTextInput as TextInput, LocalizedText as Text } from "@/localization/provider";
+import { useCallback, useState } from 'react';
+import { router } from 'expo-router';
+import {   View} from 'react-native';
+import { useAuth } from '@/auth/auth-provider';
+import { useResource } from '@/booking/use-resource';
+import { a } from '../attendance/ui';
+import { Button, Notice } from '../member/ui';
+import { Empty, StaffPage, w } from './ui';
+export function CoachCustomersScreen(){const{api,user}=useAuth();const[limit,setLimit]=useState(20);const[query,setQuery]=useState(''),[selected,setSelected]=useState('');const resource=useResource(useCallback((signal:AbortSignal)=>api.getStaffBookings({signal}),[api]),user?.id??'',user?.role==='coach');const people=[...new Map((resource.data??[]).map(b=>[b.user.id,b.user])).values()].filter(p=>`${p.name} ${p.email??''}`.toLowerCase().includes(query.toLowerCase()));return <StaffPage title="My students." subtitle="Your badminton coaching members." active="customers"><TextInput accessibilityLabel="Search assigned customers" placeholder="Search name or email" value={query} onChangeText={v=>{setQuery(v);setLimit(20)}} style={w.search}/><Notice loading={resource.loading} error={resource.error} onRetry={resource.retry}/>{people.slice(0,limit).map(p=><View key={p.id} style={a.card}><Text style={a.title}>{p.name}</Text>{'email'in p&&typeof p.email==='string'?<Text style={a.muted}>{p.email}</Text>:null}<Button secondary label={selected===p.id?'Hide sessions':'View customer sessions'} onPress={()=>setSelected(selected===p.id?'':p.id)}/>{selected===p.id?<>{resource.data?.filter(b=>b.user.id===p.id).map(b=><Button key={b.id} secondary label={`${b.title} · ${b.date} · ${b.time}`} onPress={()=>router.push({pathname:'/(staff)/sessions/[id]',params:{id:b.id}})}/>)}</>:null}</View>)}{people.length>limit?<Button secondary label="Load more customers" onPress={()=>setLimit(v=>v+20)}/>:null}{resource.data&&!people.length?<Empty title="No assigned customers in this view."/>:null}</StaffPage>}
