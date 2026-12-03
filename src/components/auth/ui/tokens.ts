@@ -1,27 +1,29 @@
-import { StyleSheet } from 'react-native';
-
+import { StyleSheet } from "react-native";
 export const authColors = {
-  navy: '#101747',
-  muted: '#697590',
-  paper: '#FFFEFC',
-  outline: '#DDE1EA',
-  gold: '#DEAF46',
-  goldDark: '#A76D10',
-  error: '#B42336',
-  success: '#099B61',
+  navy: "#252720",
+  muted: "#6F7267",
+  paper: "#FAF9F5",
+  outline: "#DEDFD5",
+  gold: "#DFB449",
+  goldDark: "#89691F",
+  error: "#AD4142",
+  success: "#327562",
 } as const;
-
-// The brand's Gotham files are not bundled. Keep the platform font honest until
-// an authorized font asset is available; do not substitute a named brand font.
+// Platform typography until an authorized brand font is bundled.
 export const authText = StyleSheet.create({
   title: {
     color: authColors.navy,
-    fontSize: 30,
-    lineHeight: 35,
-    fontWeight: '700',
-    letterSpacing: -0.65
+    fontSize: 32,
+    lineHeight: 38,
+    fontWeight: "600",
+    letterSpacing: -1.1,
   },
-  body: { color: authColors.muted, fontSize: 17, lineHeight: 24 },
-  label: { color: authColors.muted, fontSize: 15, lineHeight: 21 },
-  link: { color: authColors.goldDark, fontSize: 14, textDecorationLine: 'underline' },
+  body: { color: authColors.muted, fontSize: 15, lineHeight: 23 },
+  label: {
+    color: authColors.navy,
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: "500",
+  },
+  link: { color: authColors.goldDark, fontSize: 14, fontWeight: "600" },
 });

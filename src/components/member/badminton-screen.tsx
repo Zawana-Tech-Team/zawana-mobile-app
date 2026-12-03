@@ -1,7 +1,8 @@
+import { LocalizedText as Text } from "@/localization/provider";
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet,  View} from 'react-native';
 import { AuthIcon, type AuthIconName } from '../auth/ui/auth-icon';
 import { SelectionPressable } from '../booking/selection-pressable';
 import { CourtSurface } from '../booking/court-plan';

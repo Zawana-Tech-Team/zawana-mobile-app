@@ -27,7 +27,7 @@ async function login(role,email=role+'@mobile.test') {
  await p.getByTestId('sign-in-password').fill(m.password);
  const response=p.waitForResponse(r=>r.url().endsWith('/api/auth/mobile/email-login')&&r.request().method()==='POST');
  await p.getByTestId('password-submit').click();const session=await (await response).json();assert.equal(session.user.role,role);
- await p.getByRole('tab',{name:role==='member'?'Performance':role==='coach'?'Calendar':'Overview',exact:true}).waitFor();
+ await p.getByRole('tab',{name:role==='member'?'Attendance':role==='coach'?'Calendar':'Overview',exact:true}).waitFor();
  checks.push({check:'UI password sign-in',role});return {context,p,session};
 }
 async function apiRequest(session, endpoint, body, method=body?'POST':'GET') {
@@ -43,7 +43,7 @@ async function open(p,route) {
  if(route.startsWith('/bookings/')) { await tab('My Bookings');return visible(p,'booking-row-'+route.split('/').pop()).getByRole('button',{name:'Manage booking',exact:true}).click(); }
  if(route==='/private-course'){await tab('Services');await visible(p,'service-badminton').click();return visible(p,'badminton-private-course').click();}
  if(route==='/membership'){await tab('Services');await visible(p,'service-badminton').click();return visible(p,'badminton-packages').click();}
- if(route==='/attendance')return tab('Performance');
+ if(route==='/attendance')return tab('Attendance');
  throw Error('Unknown route '+route);
 }
 async function rental(p,date,time=480,court) {
@@ -51,7 +51,7 @@ async function rental(p,date,time=480,court) {
  if(process.env.BRAND_QA==='1'){assert.equal(await visible(p,'rental-time-'+time).evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(16, 23, 71)');await shot(p,'navy-selected-time');}
  await visible(p,'rental-next').click();
  await visible(p,'calendar-day-'+date).click(); await visible(p,'rental-next').click();
- await visible(p,'floor-2').click(); await shot(p,'rental-floor'); await visible(p,'rental-next').click();
+ await visible(p,'building-floor-2').click(); await shot(p,'rental-floor'); await visible(p,'rental-next').click();
  await visible(p,'court-'+court).click(); await shot(p,'rental-court'); await visible(p,'rental-next').click();
 }
 

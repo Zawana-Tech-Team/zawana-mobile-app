@@ -1,5 +1,6 @@
+import { LocalizedText as Text } from "@/localization/provider";
 import { memo, useEffect } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, StyleSheet,  View, useWindowDimensions} from "react-native";
 import Svg, { G, Line, Path, Rect } from "react-native-svg";
 import Animated, { FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import type { Court } from "@/booking/types";
@@ -58,7 +59,8 @@ const CourtCard = memo(function CourtCard({ court, floor, selected, dimmed, inde
   );
 });
 
-export function CourtPlan({ courts, floor, selectedId, selectedIds, onSelect, availability }: {
+export function CourtPlan({ courts, floor, selectedId, selectedIds, onSelect, availability, compact = false }: {
+  compact?: boolean;
   courts: Court[]; floor: BookingFloor; selectedId?: string; selectedIds?: string[]; onSelect: (court: Court) => void; availability?: Record<string, { available: boolean; label: string }>;
 }) {
   const { fontScale } = useWindowDimensions();
@@ -74,8 +76,8 @@ export function CourtPlan({ courts, floor, selectedId, selectedIds, onSelect, av
         <View style={styles.deck}>
           {wide ? <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.row}>{cards}</ScrollView> : <View style={styles.row}>{cards}</View>}
         </View>
-        <Text style={[journeyStyles.strong, styles.center]}>{courts.length === 4 ? "All four courts in one view" : `${courts.length} courts on this floor`}</Text>
-        <Text style={[journeyStyles.caption, styles.center]}>{availability ? "Availability for your selected date and time" : "Tap a court to choose a time"}</Text>
+        {!compact ? <><Text style={[journeyStyles.strong, styles.center]}>{courts.length === 4 ? "All four courts in one view" : `${courts.length} courts on this floor`}</Text>
+        <Text style={[journeyStyles.caption, styles.center]}>{availability ? "Availability for your selected date and time" : "Tap a court to choose a time"}</Text></> : null}
       </View>
     </View>
   );

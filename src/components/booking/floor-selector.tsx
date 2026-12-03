@@ -1,5 +1,6 @@
+import { LocalizedText as Text } from "@/localization/provider";
 import { useCallback, useEffect } from "react";
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet,  View, type StyleProp, type ViewStyle} from "react-native";
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { AuthIcon } from "@/components/auth/ui/auth-icon";
 import { BuildingIllustration } from "./building-illustration";
@@ -8,8 +9,8 @@ import { journeyColors, journeyStyles } from "./journey-frame";
 import { journeyMotion } from "./journey-motion";
 import { SelectionPressable } from "./selection-pressable";
 
-function FloorChoice({ floor, selected, disabled, overlay = false, style, onSelect }: {
-  floor: BookingFloor; selected: boolean; disabled: boolean; overlay?: boolean;
+function FloorChoice({ floor, selected, disabled, style, onSelect }: {
+  floor: BookingFloor; selected: boolean; disabled: boolean;
   style: StyleProp<ViewStyle>; onSelect: (floor: BookingFloor) => void;
 }) {
   const pulse = useSharedValue(0);
@@ -32,15 +33,15 @@ function FloorChoice({ floor, selected, disabled, overlay = false, style, onSele
   const second = floor === "2nd Floor";
   return <Animated.View style={[style, selected && styles.foreground, animated]}>
     <SelectionPressable selected={selected} selectedColor={journeyColors.navy} restColor={journeyColors.paper}
-      style={[styles.choice, overlay ? styles.floorTag : styles.floorButton, selected && styles.selected, disabled && styles.unavailable]}
+      style={[styles.choice, styles.floorTag, selected && styles.selected, disabled && styles.unavailable]}
       onPress={() => { if (selected) acknowledge(); onSelect(floor); }} disabled={disabled}
       accessibilityRole="button" accessibilityLabel={`Select ${floor}, ${second ? "green" : "red"} badminton courts`}
       accessibilityState={{ selected, disabled }} aria-selected={selected}
-      testID={`${overlay ? "building-" : ""}floor-${second ? 2 : 6}`}>
+      testID={`building-floor-${second ? 2 : 6}`}>
       <View style={styles.labelRow}>
-        {selected ? <AuthIcon name="check" size={overlay ? 16 : 18} color="#F4D779" /> : null}
-        <Text style={[overlay ? styles.tagText : styles.buttonText, selected && styles.selectedText]}>
-          {overlay ? `${second ? "02" : "06"}  ` : ""}{floor}
+        {selected ? <AuthIcon name="check" size={16} color="#F4D779" /> : null}
+        <Text style={[styles.tagText, selected && styles.selectedText]}>
+          {second ? "02" : "06"}  {floor}
         </Text>
       </View>
       {selected ? <Text style={styles.selectedCaption}>SELECTED</Text> : null}
@@ -59,16 +60,13 @@ export function FloorSelector({ floor, zooming, availableFloors, disabled, onSel
   return <View style={styles.selector}>
     <View style={styles.building}>
       <BuildingIllustration floor={floor} zooming={zooming} onEntered={onEntered} />
-      {!zooming ? bookingFloors.map(value => <FloorChoice key={value} floor={value} overlay
+      {!zooming ? bookingFloors.map(value => <FloorChoice key={value} floor={value}
         selected={floor === value} disabled={disabled || !availableFloors.includes(value)} onSelect={onSelect}
         style={[styles.tagPosition, value === "2nd Floor" ? styles.secondTag : styles.sixthTag]} />) : null}
     </View>
-    {!zooming ? <View style={styles.floorButtons}>
-      {bookingFloors.map(value => <FloorChoice key={value} floor={value} selected={floor === value}
-        disabled={disabled || !availableFloors.includes(value)} onSelect={onSelect} style={styles.buttonPosition} />)}
-    </View> : <View style={journeyStyles.notice}>
-      <Text style={journeyStyles.strong}>Camera settles into the floor plan</Text>
-    </View>}
+    {zooming ? <View style={journeyStyles.notice}>
+      <Text style={journeyStyles.strong}>Opening courts…</Text>
+    </View> : null}
   </View>;
 }
 
@@ -83,10 +81,6 @@ const styles = StyleSheet.create({
   floorTag: { minHeight: 48, paddingVertical: 8, paddingHorizontal: 6 },
   labelRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
   tagText: { color: journeyColors.navy, fontSize: 12, lineHeight: 18, fontWeight: "700", textAlign: "center", flexShrink: 1 },
-  floorButtons: { flexDirection: "row", gap: 10, alignItems: "stretch" },
-  buttonPosition: { flex: 1 },
-  floorButton: { flex: 1, minHeight: 60, padding: 10 },
-  buttonText: { color: journeyColors.navy, fontSize: 13, lineHeight: 19, fontWeight: "700", textAlign: "center", flexShrink: 1 },
   selected: { borderColor: "#D7B75B" },
   selectedText: { color: "#FFFFFF" },
   selectedCaption: { color: "#F4D779", fontSize: 9, lineHeight: 12, fontWeight: "800", letterSpacing: 1 },

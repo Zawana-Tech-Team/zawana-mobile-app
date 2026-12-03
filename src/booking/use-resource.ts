@@ -1,3 +1,4 @@
+import { useConnectivity } from "@/connectivity/provider";
 import { useCallback, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { AppState } from "react-native";
@@ -9,6 +10,8 @@ export function useResource<T>(
   identity: string,
   enabled=true,
 ) {
+  const { reconnect } = useConnectivity();
+  const resourceIdentity = `${identity}:connection-${reconnect}`;
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{
     identity: string;
@@ -28,12 +31,12 @@ export function useResource<T>(
         void load(request.signal)
           .then((data) => {
             if (active && !request.signal.aborted)
-              setState({ identity, attempt, data, error: null });
+              setState({ identity: resourceIdentity, attempt, data, error: null });
           })
           .catch((error) => {
             if (active && !request.signal.aborted)
               setState({
-                identity,
+                identity: resourceIdentity,
                 attempt,
                 data: null,
                 error: sanitizeAuthError(error).message,
@@ -51,9 +54,9 @@ export function useResource<T>(
         listener.remove();
         clearInterval(timer);
       };
-    }, [load, identity, attempt, enabled]),
+    }, [load, resourceIdentity, attempt, enabled]),
   );
-  const current = state?.identity === identity && state?.attempt === attempt;
+  const current = state?.identity === resourceIdentity && state?.attempt === attempt;
   return {
     data: enabled && current ? state.data : null,
     error: enabled && current ? state.error : null,

@@ -1,9 +1,21 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-
-import { AuthIcon, type AuthIconName } from './auth-icon';
-import { authColors } from './tokens';
-
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
+import Animated, {
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import { AuthIcon, type AuthIconName } from "./auth-icon";
+import { authColors } from "./tokens";
 export type PrimaryButtonProps = {
   label: string;
   onPress: () => void;
@@ -14,8 +26,11 @@ export type PrimaryButtonProps = {
   accessibilityLabel?: string;
   testID?: string;
 };
-
-export function PrimaryButton({
+type ButtonProps = PrimaryButtonProps & {
+  secondary?: boolean;
+  icon?: AuthIconName;
+};
+function AuthButton({
   label,
   onPress,
   loading = false,
@@ -23,104 +38,101 @@ export function PrimaryButton({
   arrow = true,
   style,
   accessibilityLabel,
-  testID
-}: PrimaryButtonProps) {
-  const unavailable = disabled || loading;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: unavailable, busy: loading }}
-      disabled={unavailable}
-      onPress={onPress}
-      testID={testID}
-      style={({ pressed }) => [styles.primary, { opacity: unavailable ? 0.55 : pressed ? 0.8 : 1 }, style]}
-    >
-      <LinearGradient
-        pointerEvents="none"
-        colors={['#E5B951', '#DCAF49', '#E3B74E']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.primaryContent}
-      >
-        {loading ? <ActivityIndicator color={authColors.navy} /> : null}
-        <Text style={styles.primaryText}>{label}</Text>
-        {arrow && !loading ? <AuthIcon name="arrow" color="#151411" size={23} /> : null}
-      </LinearGradient>
-    </Pressable>
-  );
-}
-
-type SecondaryButtonProps = Omit<PrimaryButtonProps, 'arrow'> & { icon?: AuthIconName };
-
-export function SecondaryButton({
-  label,
-  onPress,
-  loading = false,
-  disabled = false,
-  style,
+  testID,
+  secondary,
   icon,
-  accessibilityLabel,
-  testID
-}: SecondaryButtonProps) {
+}: ButtonProps) {
+  const scale = useSharedValue(1),
+    reduced = useReducedMotion(),
+    unavailable = disabled || loading;
+  const motion = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }],
+  }));
+  const press = (down: boolean) => {
+    if (!reduced)
+      scale.set(
+        withTiming(down ? 0.98 : 1, {
+          duration: down ? 100 : 180,
+          reduceMotion: ReduceMotion.System,
+        }),
+      );
+  };
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: disabled || loading, busy: loading }}
-      disabled={disabled || loading}
-      onPress={onPress}
-      testID={testID}
-      style={({ pressed }) => [styles.secondary, { opacity: disabled || loading ? 0.55 : pressed ? 0.7 : 1 }, style]}
-    >
-      <View style={styles.secondaryContent}>
-        {loading ? <ActivityIndicator color={authColors.navy} /> : icon ? <AuthIcon name={icon} /> : null}
-        <Text style={styles.secondaryText}>{label}</Text>
-      </View>
-    </Pressable>
+    <Animated.View style={motion}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityState={{ disabled: unavailable, busy: loading }}
+        disabled={unavailable}
+        onPress={onPress}
+        onPressIn={() => press(true)}
+        onPressOut={() => press(false)}
+        testID={testID}
+        style={[
+          s.button,
+          secondary && s.secondary,
+          unavailable && { opacity: 0.5 },
+          style,
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator color={authColors.navy} />
+        ) : icon ? (
+          <AuthIcon name={icon} size={20} />
+        ) : null}
+        <Text style={[s.label, secondary && s.secondaryLabel]}>{label}</Text>
+        {arrow && !secondary && !loading ? (
+          <View style={s.arrow}>
+            <AuthIcon name="arrow" color={authColors.paper} size={18} />
+          </View>
+        ) : null}
+      </Pressable>
+    </Animated.View>
   );
 }
-
-const styles = StyleSheet.create({
-  primary: { overflow: 'hidden', borderRadius: 10 },
-  primaryContent: {
-    minHeight: 52,
-    paddingHorizontal: 18,
-    paddingVertical: 13,
-    flexDirection: 'row',
-    gap: 16,
-    alignItems: 'center',
-    justifyContent: 'center'
+export function PrimaryButton(props: PrimaryButtonProps) {
+  return <AuthButton {...props} />;
+}
+type SecondaryButtonProps = Omit<PrimaryButtonProps, "arrow"> & {
+  icon?: AuthIconName;
+};
+export function SecondaryButton(props: SecondaryButtonProps) {
+  return <AuthButton {...props} secondary arrow={false} />;
+}
+const s = StyleSheet.create({
+  button: {
+    minHeight: 56,
+    borderRadius: 18,
+    paddingLeft: 22,
+    paddingRight: 12,
+    paddingVertical: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+    backgroundColor: authColors.gold,
   },
-  primaryText: {
-    color: '#151411',
-    fontWeight: '600',
-    fontSize: 17,
-    lineHeight: 24,
-    textAlign: 'center',
-    flexShrink: 1
+  label: {
+    fontSize: 16,
+    lineHeight: 23,
+    fontWeight: "600",
+    color: authColors.navy,
+    textAlign: "center",
+    flex: 1,
+  },
+  arrow: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: authColors.navy,
+    alignItems: "center",
+    justifyContent: "center",
   },
   secondary: {
-    borderColor: authColors.outline,
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.65)'
+    borderColor: authColors.outline,
+    paddingHorizontal: 20,
   },
-  secondaryContent: {
-    minHeight: 52,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    flexDirection: 'row',
-    gap: 14,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  secondaryText: {
-    color: authColors.navy,
-    fontWeight: '600',
-    fontSize: 16,
-    lineHeight: 24,
-    textAlign: 'center',
-    flexShrink: 1
-  },
+  secondaryLabel: { fontSize: 15 },
 });

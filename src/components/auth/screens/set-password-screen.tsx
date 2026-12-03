@@ -41,8 +41,7 @@ export function SetPasswordScreen() {
       if (password !== confirm) throw new Error("Your passwords do not match.");
       try {
         const status = await auth.signUp(draft.email, password);
-        if (status === "profile-required")
-          router.replace("/create-account");
+        if (status === "profile-required") router.replace("/create-account");
         else if (status === "registration-password-required")
           router.replace("/set-password");
         else if (status !== "authenticated")
@@ -56,8 +55,21 @@ export function SetPasswordScreen() {
     });
   return (
     <AuthLayout
-      title="Set a Password"
-      description={"Create a secure password\nfor your account."}
+      title="Your account, secured."
+      scene="password"
+      progress={{ step: 3, total: 3 }}
+      busy={task.loading}
+      action={
+        <PrimaryButton
+          label={
+            auth.registrationReady ? "Finish Registration" : "Create Account"
+          }
+          onPress={submit}
+          loading={task.loading}
+          testID="create-account-submit"
+        />
+      }
+      description="Choose a password you’ll only use for ZAWANA."
       onBack={() => {
         setPassword("");
         setConfirm("");
@@ -93,7 +105,10 @@ export function SetPasswordScreen() {
                 color={rules[index] ? "white" : authColors.muted}
               />
             </View>
-            <Text style={styles.ruleText}>{label}</Text>
+            <Text style={styles.ruleText}>
+              {label}
+              {rules[index] ? " ✓" : ""}
+            </Text>
           </View>
         ))}
       </View>
@@ -122,16 +137,6 @@ export function SetPasswordScreen() {
           <Text style={styles.recoveryText}>Verify phone again</Text>
         </Pressable>
       )}
-      <View style={{ marginTop: 23 }}>
-        <PrimaryButton
-          label={
-            auth.registrationReady ? "Finish Registration" : "Create Account"
-          }
-          onPress={submit}
-          loading={task.loading}
-          testID="create-account-submit"
-        />
-      </View>
       {task.error ? (
         <Pressable
           accessibilityRole="button"
@@ -147,7 +152,7 @@ export function SetPasswordScreen() {
   );
 }
 const styles = StyleSheet.create({
-  rules: { gap: 8, marginTop: 16, marginBottom: 30 },
+  rules: { gap: 8, marginTop: 16, marginBottom: 24 },
   rule: { flexDirection: "row", alignItems: "center", gap: 10 },
   circle: {
     width: 19,
@@ -161,6 +166,6 @@ const styles = StyleSheet.create({
   recoveryText: {
     color: authColors.goldDark,
     fontSize: 14,
-    textDecorationLine: "underline",
+    fontWeight: "600",
   },
 });

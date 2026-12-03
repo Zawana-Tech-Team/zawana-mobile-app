@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createAuthApi } from "../src/auth/api.ts";
 import { sessionNavigation } from "../src/auth/navigation-policy.ts";
-import { collectedPayment, staffBookings, staffCatalog } from "../src/staff/domain.ts";
+import { collectedPayment, qrDeskSlots, staffBookings, staffCatalog } from "../src/staff/domain.ts";
 import type { UserRole } from "../src/auth/types.ts";
 
 const user = { id: "staff-1", name: "Coach", email: "coach@example.test", phone: null, avatar: null, membership: null };
@@ -11,7 +11,7 @@ test("validated staff sessions route only into the staff workspace", () => {
   for (const role of ["coach", "admin", "badminton_fo"] as const) {
     const policy = sessionNavigation({ status: "authenticated", identity, user: { ...user, role } });
     assert.equal(policy.staff, true); assert.equal(policy.member, false);
-    assert.equal(policy.authentication, false); assert.equal(policy.landing, role === "coach" ? "/(staff)/calendar" : "/(staff)/overview");
+    assert.equal(policy.authentication, false); assert.equal(policy.landing, role === "coach" ? "/(staff)/overview" : "/(staff)/overview");
     assert.equal(sessionNavigation({ status: "loading", identity, user: { ...user, role } }).staff, false);
     assert.equal(sessionNavigation({ status: "authenticated", identity: null, user: { ...user, role } }).staff, false);
   }
@@ -60,6 +60,45 @@ test("QR issuance and revocation use category and server ID contracts", async ()
   } });
   const qr = await api.issueEntryQr("SOCIAL"); await api.revokeEntryQr(qr.id);
   assert.deepEqual(calls, ["POST https://api.example.test/api/check-in/qr", "DELETE https://api.example.test/api/check-in/qr/qr"]);
+});
+test("front desk restores both independent server QR slots with application authorization", async () => {
+  const slots = [1, 2].map(slot => ({ slot, qr: { id: `qr-${slot}`, token: String(slot).repeat(43), categoryCode: slot === 1 ? "FOUNDATION" : "SOCIAL", status: "ACTIVE", expiresAt: "2026-11-05T14:00:00Z" } }));
+  const controller = new AbortController();
+  const api = createAuthApi({ baseUrl: "https://api.example.test", getIdToken: async () => "access", fetchImpl: async (url, init) => {
+    assert.equal(url, "https://api.example.test/api/check-in/qr");
+    assert.equal(init?.method, "GET");
+    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer access");
+    assert.ok(init?.signal);
+    return Response.json({ slots: [...slots].reverse() });
+  } });
+  assert.deepEqual(await api.getEntryQrSlots({ signal: controller.signal }), slots);
+});
+test("QR generation targets the selected slot and only explicitly replaces that slot", async () => {
+  const calls: unknown[] = [];
+  const api = createAuthApi({ baseUrl: "https://api.example.test", getIdToken: async () => "access", fetchImpl: async (_url, init) => {
+    calls.push(JSON.parse(String(init?.body)));
+    return Response.json({ id: "second-qr", token: "q".repeat(43), categoryCode: "PATHWAY", expiresAt: "2026-11-05T14:00:00Z" });
+  } });
+  await api.issueEntryQr("PATHWAY", { slot: 2, regenerate: false });
+  await api.issueEntryQr("PATHWAY", { slot: 2, regenerate: true });
+  assert.deepEqual(calls, [{ categoryCode: "PATHWAY", slot: 2, regenerate: false }, { categoryCode: "PATHWAY", slot: 2, regenerate: true }]);
+});
+test("QR slot decoding accepts inactive codes without exposing tokens and rejects unsafe slot data", () => {
+  const empty = { slot: 1, qr: null };
+  const inactive = { slot: 2, qr: { id: "expired", categoryCode: "SOCIAL", status: "EXPIRED", expiresAt: "2026-11-05T14:00:00Z" } };
+  assert.deepEqual(qrDeskSlots({ slots: [empty, inactive] }), [empty, inactive]);
+  for (const slots of [[empty], [empty, empty], [empty, { ...inactive, slot: 3 }], [empty, { ...inactive, qr: { ...inactive.qr, status: "ACTIVE" } }], [empty, { ...inactive, qr: { ...inactive.qr, token: "q".repeat(43) } }]]) {
+    assert.throws(() => qrDeskSlots({ slots }));
+  }
+});
+test("QR category conflicts preserve the backend rejection without automatic regeneration", async () => {
+  let calls = 0;
+  const api = createAuthApi({ baseUrl: "https://api.example.test", getIdToken: async () => "access", fetchImpl: async () => {
+    calls++;
+    return Response.json({ code: "QR_CATEGORY_DISPLAYED", message: "This category is already active in the other QR slot." }, { status: 409 });
+  } });
+  await assert.rejects(api.issueEntryQr("SOCIAL", { slot: 2, regenerate: false }), { message: "This category is already active in the other QR slot." });
+  assert.equal(calls, 1);
 });
 test("online reconciliation and refunds retain backend evidence contracts", async () => {
   const calls: { path: string; body: unknown }[] = [];

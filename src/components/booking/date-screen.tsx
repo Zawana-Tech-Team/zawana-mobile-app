@@ -1,6 +1,7 @@
+import { LocalizedText as Text } from "@/localization/provider";
 import { useCallback, useEffect, useRef } from "react";
 import { router, useFocusEffect } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet,  View} from "react-native";
 import { useAuth } from "@/auth/auth-provider";
 import { dateLabel } from "@/booking/domain";
 import { isBookingDateAllowed } from "@/booking/date-policy";

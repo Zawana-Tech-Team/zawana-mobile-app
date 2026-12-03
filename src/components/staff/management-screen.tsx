@@ -7,7 +7,6 @@ import { useResource } from "@/booking/use-resource";
 import { useFormTask } from "@/hooks/use-form-task";
 import { categoryLabel } from "@/attendance/domain";
 import { brand } from "@/design/tokens";
-import type { issuedQr } from "@/staff/domain";
 import { a } from "../attendance/ui";
 import { Button, Notice, money } from "../member/ui";
 import { Empty, StaffPage } from "./ui";
@@ -30,11 +29,10 @@ function Operations() {
   const { api, user } = useAuth();
   const task = useFormTask();
   const [category, setCategory] = useState<"FOUNDATION" | "SOCIAL" | "PATHWAY">("SOCIAL");
-  const [qr, setQr] = useState<ReturnType<typeof issuedQr> | null>(null);
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const catalog = useResource(useCallback((signal: AbortSignal) => api.getStaffCatalog({ signal }), [api]), user?.id ?? "", !!user);
-  const live = qr && Date.parse(qr.expiresAt) > now;
+  const desk = useResource(useCallback((signal: AbortSignal) => api.getEntryQrSlots({ signal }), [api]), user?.id ?? "", !!user);
   return <StaffPage title={user?.role === "admin" ? "Run the arena." : "Welcome every player."} subtitle="Bookings, packages and category-specific check-in." active="management">
     <Button secondary label="Court reservations" onPress={() => router.push("/(staff)/courts")} />
     <Button label="Create private course booking" onPress={() => router.push("/(staff)/create-course")} />
@@ -45,11 +43,24 @@ function Operations() {
       <Text style={a.muted}>Choose the class category. Members review their eligible package and confirm on their own device.</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{(["FOUNDATION", "SOCIAL", "PATHWAY"] as const).map(c => <Button key={c} label={categoryLabel(c)} secondary={category !== c} disabled={task.loading} onPress={() => setCategory(c)} />)}</View>
       <Notice error={task.error} />
-      <Button label={`Generate ${categoryLabel(category)} QR`} busy={task.loading} onPress={() => void task.run(async () => { setQr(null); setQr(await api.issueEntryQr(category)); })} />
-      <Text style={a.muted}>Generating a code revokes your previous front desk code.</Text>
-      {qr ? <>{live ? <View style={{ alignSelf: "center", padding: 16, backgroundColor: "#FFFFFF" }} accessibilityLabel={`${categoryLabel(qr.categoryCode)} front desk check-in QR code`}><QRCode value={`https://thezawana.com/check-in#${qr.token}`} size={180} quietZone={8} color={brand.ink} backgroundColor="#FFFFFF" /></View> : <Text style={a.title}>This code has expired.</Text>}
-        <Text style={a.kicker}>{categoryLabel(qr.categoryCode).toUpperCase()}</Text><Text style={a.muted}>Expires {new Date(qr.expiresAt).toLocaleTimeString("en-GB", { timeZone: "Asia/Yangon" })} · Yangon</Text>
-        <Button secondary label="Revoke this code" disabled={task.loading} onPress={() => void task.run(async () => { await api.revokeEntryQr(qr.id); setQr(null); })} /></> : null}
+      <Notice loading={desk.loading} error={desk.error} onRetry={desk.retry} />
+      <Text style={a.muted}>Display two different categories at once. Replacing a code affects only its slot.</Text>
+      {desk.data?.map(({ slot, qr }) => {
+        const live = qr?.status === "ACTIVE" && Date.parse(qr.expiresAt) > now;
+        return <View key={slot} style={a.card}>
+          <Text style={a.title}>QR {slot}</Text>
+          {live && qr.token ? <View style={{ alignSelf: "center", padding: 16, backgroundColor: "#FFFFFF" }} accessibilityLabel={`${categoryLabel(qr.categoryCode)} front desk check-in QR code, slot ${slot}`}><QRCode value={`https://thezawana.com/check-in#${qr.token}`} size={180} quietZone={8} color={brand.ink} backgroundColor="#FFFFFF" /></View> : <Text style={a.muted}>{qr ? qr.status === "REVOKED" ? "This code was revoked." : "This code has expired." : "No code in this slot."}</Text>}
+          {qr ? <><Text style={a.kicker}>{categoryLabel(qr.categoryCode).toUpperCase()}</Text><Text style={a.muted}>Expires {new Date(qr.expiresAt).toLocaleTimeString("en-GB", { timeZone: "Asia/Yangon" })} · Yangon</Text></> : null}
+          <Button label={`${live ? "Replace" : "Generate"} QR ${slot} · ${categoryLabel(category)}`} busy={task.loading} onPress={() => void task.run(async () => {
+            try { await api.issueEntryQr(category, { slot, regenerate: Boolean(qr) }); }
+            finally { desk.retry(); }
+          })} />
+          {live ? <Button secondary label={`Revoke QR ${slot}`} disabled={task.loading} onPress={() => void task.run(async () => {
+            try { await api.revokeEntryQr(qr.id); }
+            finally { desk.retry(); }
+          })} /> : null}
+        </View>;
+      })}
     </View>
     <Text style={a.title}>Active private courses</Text>
     <Notice loading={catalog.loading} error={catalog.error} onRetry={catalog.retry} />

@@ -35,3 +35,17 @@ export function selectedCourtsSlots(days: Availability[], courtIds: string[], ti
   }
   return result;
 }
+
+/** Time-first browsing: a candidate court must fulfill the entire requested schedule. */
+export function availableCourtsForTimes(days: Availability[], times: string[]) {
+  return (days[0]?.courts ?? []).filter(court => court.status === 'available' && !!selectedCourtSlots(days, court.id, times));
+}
+
+/** Only offer additions that leave at least one court for all dates and selected hours. */
+export function availableTimeChoices(days: Availability[], selected: string[]) {
+  return (days[0] ? timeChoices(days[0]) : []).map(option => ({
+    ...option,
+    // Selected choices remain removable if availability changes during the journey.
+    available: selected.includes(option.time) || availableCourtsForTimes(days, [...selected, option.time]).length > 0,
+  }));
+}

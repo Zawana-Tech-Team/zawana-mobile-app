@@ -1,9 +1,8 @@
+import { LocalizedText as Text } from "@/localization/provider";
 import { router, useLocalSearchParams } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import {  View} from "react-native";
 import { useAuth } from "@/auth/auth-provider";
-import { AuthError } from "@/auth/errors";
 import type { DashboardBooking } from "@/auth/types";
 import { useResource } from "@/booking/use-resource";
 import { courseStatus } from "@/booking/private-course";
@@ -31,24 +30,14 @@ export function CoursesScreen() {
     ),
     user?.id ?? "",
   );
+  const [paying, setPaying] = useState<DashboardBooking | null>(null);
+  const [paymentMessage, setPaymentMessage] = useState('');
   const [cancel, setCancel] = useState<DashboardBooking | null>(null),
     [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(timer);
   }, []);
-  const pay = (b: DashboardBooking) =>
-    void task.run(async () => {
-      const result = await api.payPrivateCourse(b.id);
-      const url = result.payment.checkoutUrl;
-      if (!url || new URL(url).protocol !== "https:")
-        throw new AuthError(
-          "unavailable",
-          "Secure checkout is not available yet. Your request remains reserved until the payment deadline.",
-        );
-      await WebBrowser.openBrowserAsync(url);
-      resource.retry();
-    });
   return (
     <MemberPage
       title="Your private courses"
@@ -65,6 +54,7 @@ export function CoursesScreen() {
         error={resource.error ?? task.error}
         onRetry={resource.retry}
       />
+      {paymentMessage ? <Text accessibilityLiveRegion="polite" style={s.strong}>{paymentMessage}</Text> : null}
       {resource.data?.filter(b => !id || b.id === id).map((b, i) => {
         const deadline = b.paymentExpiresAt ?? b.reservationExpiresAt;
         const remaining = deadline ? Date.parse(deadline) - now : 0;
@@ -94,6 +84,7 @@ export function CoursesScreen() {
                 </Text>
               </View>
               <Text style={s.sectionTitle}>{b.title}</Text>
+              {b.status === 'CONFIRMED' ? <Button secondary label="Reschedule private course" onPress={() => router.push({ pathname: '/(member)/book/change', params: { id: b.id } })} /> : null}
               <Text style={s.body}>
                 {b.coach?.name ?? "Your coach"} · {b.court?.name ?? b.location}
               </Text>
@@ -131,10 +122,10 @@ export function CoursesScreen() {
                     </Text>
                   ) : null}
                   <Button
-                    label="Continue to secure payment"
+                    label="Review simulated payment"
                     disabled={!payable}
                     busy={task.loading}
-                    onPress={() => pay(b)}
+                    onPress={() => { task.setError(null); setPaying(b); }}
                   />
                 </>
               ) : null}
@@ -174,6 +165,7 @@ export function CoursesScreen() {
           </Text>
         </View>
       ) : null}
+      <Confirm visible={!!paying} title="Confirm simulated payment?" body={paying ? `${money(paying.price)} · ${paying.title}. This uses ZAWANA’s simulated payment workflow. No real money is charged.` : ''} label="Confirm simulated payment" busy={task.loading} error={task.error} onClose={() => setPaying(null)} onConfirm={() => void task.run(async () => { if (!paying) return; const response = await api.payPrivateCourse(paying.id); setPaymentMessage(`Simulated payment confirmed · ${money(response.transaction.finalAmount)} · ${response.transaction.id}`); setPaying(null); resource.retry(); })} />
       <Confirm
         visible={!!cancel}
         title="Cancel this private course?"

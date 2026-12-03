@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { selectedCourtSlots, timeChoices, mergeSelectedSlots, selectedCourtsSlots } from '../src/booking/selection.ts';
+import { availableCourtsForTimes, availableTimeChoices, selectedCourtSlots, timeChoices, mergeSelectedSlots, selectedCourtsSlots } from '../src/booking/selection.ts';
 import { courtChangeDetail, courtChangeQuote, commitCourtChange } from '../src/booking/changes.ts';
 import { calendarDays } from '../src/utils/calendar.ts';
 import { attendanceMarkers } from '../src/attendance/calendar.ts';
@@ -27,6 +27,26 @@ test('court availability must satisfy every selected time on every selected date
 test('availability flag cannot override a server occupied status', () => {
   const s = { ...slot('one','2026-10-30','8:00 AM — 9:00 AM'), status: 'reserved' as const };
   assert.equal(selectedCourtSlots([day(s.date,[s])],s.courtId,[s.time]),null);
+});
+
+test('time-first browsing keeps only courts that can fulfill every chosen date and hour', () => {
+  const a = '8:00 AM — 9:00 AM', b = '9:00 AM — 10:00 AM';
+  const days = ['2026-10-30', '2026-10-31'].map(date => ({ ...day(date, [slot('one', date, a), slot('one', date, b), slot('two', date, a), slot('two', date, b)]), courts: ['one', 'two'].map(id => ({ id, name: id, type: 'badminton', surface: id === 'one' ? '2nd Floor' : '6th Floor', price: 20000, status: 'available' as const, features: [] })) }));
+  days[1].slots.find(s => s.courtId === 'two' && s.time === b)!.available = false;
+  assert.deepEqual(availableCourtsForTimes(days, [a, b]).map(c => c.id), ['one']);
+  days[0].slots.find(s => s.courtId === 'one' && s.time === a)!.available = false;
+  assert.deepEqual(availableCourtsForTimes(days, [a, b]), []);
+  assert.equal(availableTimeChoices(days, [a]).find(t => t.time === b)?.available, false);
+  assert.equal(availableTimeChoices(days, [a]).find(t => t.time === a)?.available, true, 'An unavailable selected time can still be removed');
+  assert.deepEqual(availableCourtsForTimes(days, []), []);
+});
+
+test('adding separate schedules preserves different dates, times and courts in one cart', () => {
+  const first = slot('one', '2026-10-30', '8:00 AM — 9:00 AM');
+  const second = slot('two', '2026-10-31', '2:00 PM — 3:00 PM');
+  assert.deepEqual(mergeSelectedSlots([first], [second], 2), [first, second]);
+  assert.deepEqual(mergeSelectedSlots([first, second], [first], 2), [first, second]);
+  assert.deepEqual(mergeSelectedSlots([first], [second], 1), [first]);
 });
 const booking: Reservation = { id:'booking-1',code:'PC-1',userId:'member',kind:'court',title:'Court 1',date:'2026-10-31',time:'8:00 AM — 9:00 AM',location:'ZAWANA',status:'CONFIRMED',price:20000,courtId:'court-1',paymentStatus:'paid',meta:null,reservationExpiresAt:null };
 const detail = () => ({ booking, eligibility:{eligible:true,message:'At least 24 hours before session'}, revision:'revision-1',history:[],cancellations:[],cancellationPolicy:{message:'Manual refund review'} });

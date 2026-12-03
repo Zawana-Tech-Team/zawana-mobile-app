@@ -1,6 +1,7 @@
+import { LocalizedText as Text } from "@/localization/provider";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { router, Stack, useFocusEffect } from "expo-router";
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { BackHandler, Pressable, ScrollView, StyleSheet,  View} from "react-native";
 import { useAuth } from "@/auth/auth-provider";
 import { useBooking } from "@/booking/provider";
 import { useResource } from "@/booking/use-resource";

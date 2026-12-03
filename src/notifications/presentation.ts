@@ -1,9 +1,11 @@
 import type { Notification } from '../coach/domain.ts';
-export type NotificationDestination = { screen: 'booking'; id: string } | { screen: 'bookings' | 'packages' | 'attendance' | 'courses' };
+export type NotificationDestination = { screen: 'booking'; id: string } | { screen: 'payments'; id?: string } | { screen: 'bookings' | 'packages' | 'attendance' | 'courses' | 'requests' };
 /** Backend web links are translated only through known member destinations. Never open arbitrary URLs. */
-export function notificationDestination(item: Pick<Notification, 'link' | 'type' | 'entityId'>): NotificationDestination | null {
+export function notificationDestination(item: Pick<Notification, 'link' | 'type' | 'entityId' | 'entityType'>): NotificationDestination | null {
  const link = item.link?.split(/[?#]/)[0] ?? '';
  if (!link.startsWith('/') || link.startsWith('//')) return null;
+ if (['reschedule_request','private_reschedule','private_proposal'].includes(item.entityType ?? '') || item.type === 'reschedule' || /[?&](request|proposal)=/.test(item.link ?? '')) return { screen: 'requests' };
+ if (link === '/payments') return item.entityType === 'transaction' && item.entityId && /^[a-zA-Z0-9_-]+$/.test(item.entityId) ? { screen: 'payments', id: item.entityId } : { screen: 'payments' };
  if (link === '/membership' || link === '/packages') return { screen: 'packages' };
  if (link === '/attendance') return { screen: 'attendance' };
  if (['/bookings', '/private-course', '/courses'].includes(link) || /^\/bookings\/[^/]+$/.test(link)) {

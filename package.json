@@ -1,28 +1,30 @@
 {
   "name": "zawana-mobile-app",
   "main": "expo-router/entry",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "dependencies": {
     "@expo/ui": "~57.0.26",
     "@react-native-firebase/app": "^26.4.0",
     "@react-native-firebase/auth": "^26.4.0",
-    "expo": "~57.0.31",
+    "expo": "~57.0.34",
     "expo-apple-authentication": "~57.0.2",
-    "expo-build-properties": "~57.0.22",
+    "expo-build-properties": "~57.0.24",
     "expo-camera": "~57.0.6",
     "expo-constants": "~57.0.21",
     "expo-crypto": "~57.0.4",
-    "expo-dev-client": "~57.0.20",
+    "expo-dev-client": "~57.0.22",
     "expo-device": "~57.0.2",
     "expo-font": "~57.0.4",
-    "expo-glass-effect": "~57.0.4",
+    "expo-glass-effect": "~57.0.5",
     "expo-image": "~57.0.5",
-    "expo-image-picker": "~57.0.20",
+    "expo-image-picker": "~57.0.22",
     "expo-linear-gradient": "~57.0.2",
-    "expo-linking": "~57.0.13",
-    "expo-router": "~57.0.29",
+    "expo-linking": "~57.0.14",
+    "expo-network": "~57.0.3",
+    "expo-notifications": "~57.0.26",
+    "expo-router": "~57.0.32",
     "expo-secure-store": "~57.0.4",
-    "expo-splash-screen": "~57.0.10",
+    "expo-splash-screen": "~57.0.12",
     "expo-status-bar": "~57.0.1",
     "expo-symbols": "~57.0.3",
     "expo-system-ui": "~57.0.4",
@@ -62,5 +64,26 @@
     "test": "node --experimental-strip-types --test tests/*.mjs tests/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "@grpc/grpc-js": "^1.13.6",
+    "cross-spawn@^7.0.0": "^7.1.2",
+    "expo-router": {
+      "query-string": "^9.4.2"
+    },
+    "glob@^14.0.0": "^14.0.7",
+    "minimatch@>=7.0.0 <12.0.0": "^11.0.10",
+    "postcss-selector-parser@^6.0.0": "^6.1.6",
+    "re2js@^2.0.0": "^2.10.0",
+    "terser@^5.0.0": "^5.51.4",
+    "@expo/ngrok": {
+      "uuid": "11.1.1"
+    },
+    "websocket-driver": "^0.8.3",
+    "ws@^7.0.0": "7.5.14",
+    "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
 }

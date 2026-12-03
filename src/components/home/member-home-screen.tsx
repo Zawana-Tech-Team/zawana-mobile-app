@@ -1,35 +1,82 @@
-import { attendanceStart } from "@/attendance/domain";
-import { memberBookingHref } from "@/booking/member-navigation";
+import { LocalizedText as Text } from '@/localization/provider';
+import { attendanceStart } from '@/attendance/domain';
+import { memberBookingHref } from '@/booking/member-navigation';
 import { router } from 'expo-router';
-import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import Svg, { Path, Rect } from 'react-native-svg';
 import type { AppUser, MemberDashboard } from '@/auth/types';
+import { usePendingActions } from '@/activity/provider';
+import { dashboardEnrollments, eligibleEnrollments } from '@/membership/domain';
+import { yangonDate } from '@/booking/private-course';
 import { brand } from '@/design/tokens';
-import { useMemberNotifications } from '@/notifications/provider';
-import { AuthIcon } from '../auth/ui/auth-icon';
+import { AuthIcon, type AuthIconName } from '../auth/ui/auth-icon';
 import { SelectionPressable } from '../booking/selection-pressable';
 import { BalanceRing, QuietRow } from '../shared/quiet-ui';
-import { MemberPage, Notice, shortDate } from '../member/ui';
+import { Button, MemberPage, Notice, money, shortDate, s } from '../member/ui';
+
 export type MemberHomeScreenProps = {
- user: AppUser; dashboard: MemberDashboard | null; loading: boolean; error?: string | null; onRetry: () => void; onSignOut: () => void;
- onProfile?: () => void; onBook?: () => void; onServices?: () => void; onMembership?: () => void; onPrivateCourse?: () => void; onActivity?: () => void; showNavigation?: boolean;
+  user: AppUser; dashboard: MemberDashboard | null; loading: boolean; error?: string | null; onRetry: () => void; onSignOut: () => void;
+  onProfile?: () => void; onBook?: () => void; onServices?: () => void; onMembership?: () => void; onPrivateCourse?: () => void; onActivity?: () => void; showNavigation?: boolean;
 };
-export function MemberHomeScreen({ user, dashboard, loading, error, onRetry, onBook, onMembership, onPrivateCourse, onServices }: MemberHomeScreenProps) {
- const firstName = user.name.trim().split(/\s+/)[0] || 'Member', notifications = useMemberNotifications();
- const upcoming = [...(dashboard?.upcomingBookings ?? [])].filter(b => b.userId === user.id).sort((a, b) => a.date.localeCompare(b.date) || attendanceStart(a.time) - attendanceStart(b.time));
- const next = upcoming[0], enrollment = dashboard?.enrollment;
- return <MemberPage title={`Hello, ${firstName}.`} sectionLabel="YOUR CLUB. YOUR GAME." tab="Home">
-  <SelectionPressable testID="home-book-court" accessibilityRole="button" accessibilityLabel="Book a Court" onPress={onBook ?? (() => router.push('/(member)/book'))} style={s.hero}>
-   <Image source={require('../../../assets/facilities/court.webp')} contentFit="cover" style={StyleSheet.absoluteFill} /><LinearGradient colors={['#10174720', '#101747F5']} style={StyleSheet.absoluteFill} />
-   <View style={s.copy}><Text style={s.kicker}>BADMINTON AT ZAWANA</Text><Text style={s.heroTitle}>{'Make time\nfor your game.'}</Text><View style={s.heroAction}><Text style={s.cta}>Book a Court</Text><AuthIcon name="arrow" color={brand.gold} /></View></View>
-  </SelectionPressable>
-  <Notice loading={loading} error={error} onRetry={onRetry} />
-  {next ? <QuietRow title={next.title} subtitle={`${shortDate(next.date)} · ${next.time}`} icon="calendar" testID="home-next-booking" onPress={() => router.push(memberBookingHref(next))} /> : dashboard ? <QuietRow title="Your next session starts here." subtitle="View your bookings" icon="calendar" onPress={() => router.push('/(member)/bookings')} /> : null}
-  <View style={{ flexDirection: 'row', gap: 12 }}>{[{ title: 'Packages', icon: 'retail' as const, action: onMembership ?? (() => router.push('/(member)/membership')) }, { title: 'Coaching', icon: 'badminton' as const, action: onPrivateCourse ?? (() => router.push('/(member)/private-course')) }].map(item => <SelectionPressable key={item.title} accessibilityRole="button" accessibilityLabel={item.title} onPress={item.action} style={{ flex: 1, minHeight: 106, padding: 18, borderRadius: 20, borderWidth: 1, borderColor: brand.border, gap: 14 }}><AuthIcon name={item.icon} color={brand.navy} /><Text style={{ color: brand.navy, fontSize: 15, fontWeight: '600' }}>{item.title}</Text></SelectionPressable>)}</View>
-  {enrollment ? <QuietRow title={enrollment.packageName} subtitle="Your remaining sessions" trailing={<BalanceRing remaining={enrollment.sessionsRemaining} total={enrollment.sessionsTotal} />} onPress={onMembership ?? (() => router.push('/(member)/membership'))} /> : null}
-  <QuietRow title="Explore Services" subtitle="Badminton & what’s next" icon="badminton" onPress={onServices ?? (() => router.push('/(member)/services'))} />
-  {notifications.unread > 0 ? <QuietRow title={`${notifications.unread} unread update${notifications.unread === 1 ? '' : 's'}`} subtitle="Stay up to date with your club" icon="bell" onPress={() => router.push('/(member)/notifications')} /> : null}
- </MemberPage>;
+
+function QuickAction({ label, icon, onPress }: { label: string; icon: AuthIconName; onPress: () => void }) {
+  return <SelectionPressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={h.quickAction}>
+    <View style={h.quickIcon}><AuthIcon name={icon} size={23} color={brand.navy} /></View>
+    <Text style={h.quickLabel}>{label}</Text><AuthIcon name="arrow" size={16} color={brand.muted} />
+  </SelectionPressable>;
 }
-const s = StyleSheet.create({ hero: { minHeight: 252, borderRadius: 26, overflow: 'hidden', justifyContent: 'flex-end' }, copy: { padding: 24, gap: 14 }, kicker: { fontSize: 9, letterSpacing: 1.5, color: '#FFE1A0', fontWeight: '700' }, heroTitle: { color: '#FFFFFF', fontSize: 32, lineHeight: 36, fontWeight: '700', letterSpacing: -1 }, heroAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12 }, cta: { color: '#FFE1A0', fontWeight: '700', fontSize: 14 } });
+
+export function MemberHomeScreen({ user, dashboard, loading, error, onRetry, onBook, onMembership, onPrivateCourse }: MemberHomeScreenProps) {
+  const firstName = user.name.trim().split(/\s+/)[0] || 'Member';
+  const pending = usePendingActions();
+  const today = yangonDate();
+  const upcoming = [...(dashboard?.upcomingBookings ?? [])].filter(b => b.userId === user.id && b.date.slice(0, 10) >= today && !['CANCELLED', 'COMPLETED', 'REJECTED'].includes(b.status.toUpperCase())).sort((a, b) => a.date.localeCompare(b.date) || attendanceStart(a.time) - attendanceStart(b.time));
+  const next = upcoming[0];
+  const enrollments = eligibleEnrollments(dashboardEnrollments(dashboard), today);
+  const payment = upcoming.find(b => b.paymentStatus === 'pending');
+  return <MemberPage title={`Hello, ${firstName}.`} sectionLabel="YOUR CLUB. YOUR GAME." tab="Home">
+    <Notice loading={loading} error={error} onRetry={onRetry} />
+    <View style={h.hero}>
+      <View pointerEvents="none" accessible={false} style={h.court}>
+        <Svg width="100%" height="100%" viewBox="0 0 210 240"><Rect x="15" y="15" width="180" height="210" rx="2" fill="none" stroke="#DEAF4670" strokeWidth="2" /><Path d="M30 15V225 M180 15V225 M15 75H195 M15 165H195 M105 15V75 M105 165V225" fill="none" stroke="#DEAF4670" strokeWidth="1.5" /><Path d="M5 120H205" stroke="#DEAF46" strokeWidth="3" /></Svg>
+      </View>
+      <Text style={h.overline}>THE COURT IS CALLING</Text>
+      <Text style={h.heroTitle}>{'More play.\nYour way.'}</Text>
+      <Text style={h.heroBody}>A little time. A better game.</Text>
+      <Button testID="home-book-court" label="Book Court" onPress={onBook ?? (() => router.push('/(member)/book'))} />
+    </View>
+    <View style={h.actions}>
+      <QuickAction label="Private Course" icon="badminton" onPress={onPrivateCourse ?? (() => router.push('/(member)/private-course'))} />
+      <QuickAction label="Scan Check-in" icon="camera" onPress={() => router.push('/(member)/check-in')} />
+    </View>
+    <Notice error={pending.error} onRetry={pending.retry} />
+    {pending.count > 0 ? <QuietRow title={`${pending.count} requests need your response`} subtitle="Review your affected bookings" icon="calendar" onPress={() => router.push({ pathname: '/(member)/bookings', params: { section: 'requests' } })} /> : null}
+    {next ? <View style={h.section}><Text style={h.sectionLabel}>UP NEXT</Text><SelectionPressable testID="home-next-booking" accessibilityRole="button" accessibilityLabel={`View booking, ${next.title}, ${shortDate(next.date)}, ${next.time}`} onPress={() => router.push(memberBookingHref(next))} style={h.booking}>
+      <View style={h.date}><AuthIcon name="calendar" size={24} color={brand.accent} /><Text style={h.dateLabel}>{next.date.slice(8, 10)}</Text></View>
+      <View style={h.details}><Text style={s.strong}>{next.title}</Text><Text style={s.caption}>{shortDate(next.date)} · {next.time}</Text><Text style={s.caption}>{next.court ? `${next.court.name} · ${next.court.surface}` : next.location}</Text>{next.paymentStatus === 'pending' ? <Text style={h.payment}>Payment pending · {money(next.price)}</Text> : null}</View>
+      <AuthIcon name="arrow" size={18} color={brand.muted} />
+    </SelectionPressable></View> : dashboard ? <View style={h.empty}><AuthIcon name="calendar" size={22} color={brand.muted} /><View style={h.details}><Text style={s.strong}>Your next game starts here.</Text><Text style={s.caption}>Your upcoming booking will appear here.</Text></View></View> : null}
+    {enrollments.length > 0 ? <View style={h.section} testID="home-memberships"><Text accessibilityRole="header" style={h.sectionLabel}>YOUR MEMBERSHIPS</Text>{enrollments.map(enrollment => <QuietRow key={enrollment.id} testID={`home-membership-${enrollment.id}`} title={enrollment.packageName} subtitle={`Valid until ${shortDate(enrollment.expiryDate)}`} trailing={<BalanceRing remaining={enrollment.sessionsRemaining} total={enrollment.sessionsTotal} />} onPress={onMembership ?? (() => router.push({ pathname: '/(member)/membership', params: { enrollmentId: enrollment.id } }))} />)}</View> : null}
+    {payment && payment.id !== next?.id ? <QuietRow title={`Payment pending · ${money(payment.price)}`} subtitle={`${payment.title} · ${shortDate(payment.date)}`} icon="retail" onPress={() => router.push(memberBookingHref(payment))} /> : null}
+  </MemberPage>;
+}
+
+const h = StyleSheet.create({
+  hero: { backgroundColor: brand.navy, borderRadius: 24, padding: 22, gap: 16, overflow: 'hidden' },
+  court: { position: 'absolute', width: 185, height: 225, right: -40, top: -18, transform: [{ rotate: '24deg' }], opacity: 0.5 },
+  overline: { color: brand.gold, fontSize: 10, letterSpacing: 2, fontWeight: '700', paddingRight: 30 },
+  heroTitle: { color: '#FFFDF7', fontSize: 36, lineHeight: 42, fontWeight: '600', letterSpacing: -1.2 },
+  heroBody: { color: '#D2D2C7', fontSize: 13, lineHeight: 20, marginBottom: 4 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  quickAction: { flex: 1, flexBasis: 140, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: brand.surface, padding: 14, minHeight: 78, borderRadius: 18, borderWidth: 1, borderColor: brand.border },
+  quickIcon: { minHeight: 32, justifyContent: 'center' },
+  quickLabel: { flex: 1, color: brand.navy, fontSize: 13, lineHeight: 19, fontWeight: '600' },
+  section: { gap: 10, marginTop: 8 },
+  sectionLabel: { color: brand.muted, fontSize: 10, fontWeight: '700', letterSpacing: 1.8 },
+  booking: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, backgroundColor: brand.surface, borderWidth: 1, borderColor: brand.border, borderRadius: 20 },
+  date: { width: 48, paddingVertical: 10, gap: 5, alignItems: 'center', backgroundColor: brand.goldSoft, borderRadius: 14 },
+  dateLabel: { color: brand.accent, fontWeight: '700', fontSize: 17 },
+  details: { flex: 1, gap: 4 },
+  payment: { color: brand.accent, fontSize: 12, lineHeight: 18, fontWeight: '600' },
+  empty: { flexDirection: 'row', gap: 14, alignItems: 'center', paddingVertical: 16 },
+});

@@ -1,7 +1,8 @@
+import { LocalizedText as Text } from "@/localization/provider";
 import { useCallback } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet,  View} from "react-native";
 import { useAuth } from "@/auth/auth-provider";
 import { useBooking } from "@/booking/provider";
 import { dateLabel, money, statusLabel } from "@/booking/domain";
@@ -83,6 +84,7 @@ export function ConfirmationScreen() {
                 ? "Pending · due at venue"
                 : statusLabel(row.paymentStatus)}
             </Text>
+            {row.paymentStatus === "paid" && booking.result?.bookings.some(b => b.id === row.id) ? <Text style={ui.small}>Simulated payment recorded. No external charge was made.</Text> : null}
             {row.paymentStatus === "pending" ? (
               <Text style={ui.small}>Arrange payment with ZAWANA staff.</Text>
             ) : null}

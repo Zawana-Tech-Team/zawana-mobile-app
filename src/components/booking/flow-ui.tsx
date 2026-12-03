@@ -1,6 +1,7 @@
+import { LocalizedText as Text } from "@/localization/provider";
 import { useCallback } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet,  View} from 'react-native';
 import { brand } from '@/design/tokens';
 
 export { StepProgress } from "./booking-progress";

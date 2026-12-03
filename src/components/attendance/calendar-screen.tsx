@@ -1,5 +1,6 @@
+import { LocalizedTextInput as TextInput, LocalizedText as Text } from "@/localization/provider";
 import { useCallback, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import {   View} from 'react-native';
 import { router } from 'expo-router';
 import { useAuth } from '@/auth/auth-provider';
 import { attendanceStart, shiftMonth, type AttendanceRecord, type AttendanceStatus } from '@/attendance/domain';
@@ -43,5 +44,5 @@ export function CalendarAttendance({ coach = false }: { coach?: boolean }) {
   <AttendanceDetailSheet item={detail} onClose={() => setDetail(null)} />
   <Confirm visible={!!mark} title="Record attendance?" body={`${mark?.item.name ?? ''} · ${mark?.status ?? ''}. ZAWANA verifies eligibility before saving.`} label="Confirm attendance" busy={task.loading} error={task.error} onClose={() => setMark(null)} onConfirm={() => void task.run(async () => { if (!mark) return; await api.markCourseAttendance(mark.item.id, mark.status, notes.trim()); setMark(null); resource.retry(); })}><TextInput accessibilityLabel="Attendance notes" placeholder="Notes (optional)" value={notes} onChangeText={setNotes} maxLength={2000} editable={!task.loading} style={w.search} /></Confirm>
  </>;
- return coach ? <StaffPage title="Attendance." active="attendance">{content}</StaffPage> : <MemberPage title="Attendance." tab="Performance">{content}</MemberPage>;
+ return coach ? <StaffPage title="Attendance." active="attendance">{content}</StaffPage> : <MemberPage title="Attendance." tab="Attendance">{content}</MemberPage>;
 }

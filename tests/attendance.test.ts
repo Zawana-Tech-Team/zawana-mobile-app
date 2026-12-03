@@ -78,3 +78,11 @@ test("attendance details accept server summaries and reject invalid percentages"
   assert.throws(() => attendanceDetail({ history: [], summary: { ...summary, percentage: 101 } }));
   assert.throws(() => attendanceDetail({ history: null, summary }));
 });
+
+test("attendance details accept visit summaries from package check-in without inventing a course percentage", () => {
+  const summary = { attended: 2, missed: 0, late: 1, excused: 0, recordedVisits: 2, sessionsUsed: 2, weeklyClassVisits: 1 };
+  assert.deepEqual(attendanceDetail({ history: [], summary }), { history: [], summary });
+  for (const invalid of [{ ...summary, sessionsUsed: -1 }, { ...summary, recordedVisits: "2" }, { ...summary, weeklyClassVisits: NaN }, { ...summary, percentage: 101 }]) {
+    assert.throws(() => attendanceDetail({ history: [], summary: invalid }));
+  }
+});

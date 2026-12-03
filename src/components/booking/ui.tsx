@@ -1,11 +1,10 @@
+import { LocalizedText as Text } from "@/localization/provider";
 import type { ReactNode } from "react";
 import { router } from "expo-router";
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,6 +17,8 @@ import { authColors } from "@/components/auth/ui/tokens";
 import { PrimaryButton } from "@/components/auth/ui/auth-button";
 import { BrandLogo } from "@/components/auth/ui/brand-logo";
 import { MemberNavigation } from "@/components/member/ui";
+import { OverflowScrollView } from "../shared/overflow-scroll-view";
+import { pageEntrance } from '@/design/motion';
 
 export const colors = {
   ...authColors,
@@ -38,6 +39,8 @@ export function Frame({
   testID,
   brandHeader = false,
   activeTab = "Book",
+  actionSummary,
+  actionControl,
 }: {
   title: string;
   children: ReactNode;
@@ -49,6 +52,8 @@ export function Frame({
   testID: string;
   brandHeader?: boolean;
   activeTab?: string;
+  actionSummary?: ReactNode;
+  actionControl?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   return (
@@ -79,13 +84,13 @@ export function Frame({
           )}
           <View style={ui.iconButton} />
         </View>
-        <ScrollView
+        <OverflowScrollView
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={ui.content}
         >
-          {children}
-        </ScrollView>
+          <Animated.View entering={pageEntrance} style={{ gap: 18 }}>{children}</Animated.View>
+        </OverflowScrollView>
         {action && actionLabel ? (
           <View
             style={[
@@ -93,7 +98,8 @@ export function Frame({
               { paddingBottom: navigation ? 12 : Math.max(insets.bottom, 16) },
             ]}
           >
-            <View
+            {actionSummary}
+            {actionControl ?? <View
               style={[ui.primary, { opacity: disabled || busy ? 0.55 : 1 }]}
             >
               <PrimaryButton
@@ -105,7 +111,7 @@ export function Frame({
                 style={ui.primary}
                 testID="booking-primary"
               />
-            </View>
+            </View>}
           </View>
         ) : null}
         {navigation ? <MemberNavigation activeTab={activeTab} /> : null}
@@ -135,15 +141,18 @@ export function LinkButton({
   label,
   onPress,
   testID,
+  accessibilityLabel,
 }: {
   label: string;
   onPress: () => void;
   testID?: string;
+  accessibilityLabel?: string;
 }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       style={ui.linkButton}
       testID={testID}
     >
@@ -189,10 +198,9 @@ export function Feedback({
 export function PaymentNotice() {
   return (
     <View style={ui.notice}>
-      <Text style={ui.noticeTitle}>Payment due at the venue</Text>
+      <Text style={ui.noticeTitle}>Simulated payment</Text>
       <Text style={ui.noticeBody}>
-        Your reservation is saved without online payment. No payment is
-        collected in this app. Arrange payment with ZAWANA staff.
+        Confirming records a simulated payment and reserves your selected sessions. No real money is charged.
       </Text>
     </View>
   );

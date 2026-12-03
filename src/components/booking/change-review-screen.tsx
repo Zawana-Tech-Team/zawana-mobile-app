@@ -1,6 +1,7 @@
+import { LocalizedTextInput as TextInput, LocalizedText as Text } from "@/localization/provider";
 import { useCallback, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Text, TextInput, View } from 'react-native';
+import {   View} from 'react-native';
 import { useAuth } from '@/auth/auth-provider';
 import { useBooking } from '@/booking/provider';
 import { useResource } from '@/booking/use-resource';

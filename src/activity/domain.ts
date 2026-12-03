@@ -1,0 +1,28 @@
+import { AuthError } from '../auth/errors.ts';
+export type Snapshot = { date: string; time: string; courtId?: string | null; courtName?: string | null };
+export type BookingRequest = { id: string; bookingId: string; kind: string; status: string; reason: string; batchId: string | null; activeKey: string | null; privateProposalId: string | null; originalCourtName?: string | null; oldSchedule: Snapshot; booking: { title: string; code: string; court?: { name: string; floor?: string | number | null } | null }; updatedAt: string };
+export type PrivateReplacement = { id: string; bookingId: string; status: string; reason: string; reviewReason: string | null; original: Snapshot; courtName: string; originalCourtName: string; customerName: string; date: string; time: string; booking: { title: string } };
+export type MemberRefund = { id: string; bookingId: string; amount: number; method: string; status: string; processedAt: string; booking: { title: string; code: string; kind: string; date: string; time: string } };
+export type RescheduleSession = { id: string; bookingId: string; kind: string; original: Snapshot; booking: { title: string; code: string; price: number; coachName?: string | null }; eligibility: { eligible: boolean; message: string } };
+export type ReplacementQuote = { revision: string; newPrice: number; paidAmount: number | null; priceDifference: number | null; courtName: string };
+const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const str = (v: unknown): v is string => typeof v === 'string';
+const number = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v);
+const nullableString = (v: unknown) => v === null || str(v);
+const snapshot = (v: unknown) => obj(v) && str(v.date) && str(v.time);
+function invalid(): never { throw new AuthError('invalidResponse', 'Could not read this update. Please refresh.'); }
+function list<T>(value: unknown, valid: (row: Record<string, unknown>) => boolean): T[] { if (!Array.isArray(value) || !value.every(row => obj(row) && valid(row))) return invalid(); return value as T[]; }
+export function bookingRequests(v: unknown) { return list<BookingRequest>(v, r => ['id','bookingId','kind','status','reason','updatedAt'].every(k => str(r[k])) && ['batchId','activeKey','privateProposalId'].every(k => nullableString(r[k])) && snapshot(r.oldSchedule) && obj(r.booking) && str(r.booking.title) && str(r.booking.code)); }
+export function privateReplacements(v: unknown) { return list<PrivateReplacement>(v, r => ['id','bookingId','status','reason','courtName','originalCourtName','customerName','date','time'].every(k => str(r[k])) && nullableString(r.reviewReason) && snapshot(r.original) && obj(r.booking) && str(r.booking.title)); }
+export function memberRefunds(v: unknown) { return list<MemberRefund>(v, r => ['id','bookingId','method','status','processedAt'].every(k => str(r[k])) && number(r.amount) && r.amount >= 0 && obj(r.booking) && ['title','code','kind','date','time'].every(k => str((r.booking as Record<string, unknown>)[k]))); }
+export function rescheduleSession(v: unknown): RescheduleSession { if (!obj(v) || !['id','bookingId','kind'].every(k => str(v[k])) || !snapshot(v.original) || !obj(v.booking) || !str(v.booking.title) || !str(v.booking.code) || !number(v.booking.price) || !obj(v.eligibility) || typeof v.eligibility.eligible !== 'boolean' || !str(v.eligibility.message)) return invalid(); return v as RescheduleSession; }
+export function replacementQuote(v: unknown): ReplacementQuote { if (!obj(v) || !str(v.revision) || !str(v.courtName) || !number(v.newPrice) || v.newPrice < 0 || !(v.paidAmount === null || number(v.paidAmount)) || !(v.priceDifference === null || number(v.priceDifference))) return invalid(); return v as ReplacementQuote; }
+export function replacementSlots(v: unknown): { slots: { time: string; available: boolean }[] } { if (!obj(v) || !Array.isArray(v.slots) || !v.slots.every(s => obj(s) && str(s.time) && typeof s.available === 'boolean')) return invalid(); return v as { slots: { time: string; available: boolean }[] }; }
+export function mutationStatus(v: unknown): { id: string; status: string } { if (!obj(v) || !str(v.id) || !str(v.status)) return invalid(); return { id: v.id, status: v.status }; }
+export const requestActionable = (r: BookingRequest) => !!r.activeKey && ['PENDING_CUSTOMER','CUSTOMER_SELECTING','ADMIN_HANDLING','AWAITING_ADDITIONAL_PAYMENT'].includes(r.status) && !r.privateProposalId;
+export function requestGroups(rows: BookingRequest[]) { const groups = new Map<string, BookingRequest[]>(); for (const row of rows) { const key = row.batchId || row.id; groups.set(key, [...(groups.get(key) ?? []), row]); } return [...groups.values()]; }
+export const statusLabel = (value: string) => ({ PENDING_CUSTOMER: 'Response needed', CUSTOMER_SELECTING: 'Awaiting coach', ADMIN_HANDLING: 'Staff assistance requested', AWAITING_ADDITIONAL_PAYMENT: 'Additional payment needed', REFUND_REQUESTED: 'Refund review requested', PENDING: 'Awaiting coach', APPROVED: 'Replacement approved', REJECTED: 'Original time retained', COMPLETED: 'Completed', CONFLICTED: 'Session unavailable' }[value] ?? value.toLowerCase().replaceAll('_', ' '));
+/** Acknowledgements are bound to the exact server quote; a refreshed price requires new consent. */
+export function replacementConsent(quote: ReplacementQuote | null, acknowledgementRevision: string, paymentRevision: string) {
+ return !!quote && (quote.priceDifference === null || quote.priceDifference >= 0 || acknowledgementRevision === quote.revision) && (quote.priceDifference === null || quote.priceDifference <= 0 || paymentRevision === quote.revision);
+}

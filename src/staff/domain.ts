@@ -81,6 +81,29 @@ export function issuedQr(v: unknown) {
   if (!object(v) || !string(v.id) || !string(v.token) || !/^[A-Za-z0-9_-]{43}$/.test(v.token) || !["FOUNDATION", "SOCIAL", "PATHWAY"].includes(String(v.categoryCode)) || !string(v.expiresAt) || !Number.isFinite(Date.parse(v.expiresAt))) return fail();
   return v as { id: string; token: string; categoryCode: string; expiresAt: string };
 }
+export type QrDeskSlot = {
+  slot: 1 | 2;
+  qr: (Omit<ReturnType<typeof issuedQr>, "token"> & {
+    token?: string;
+    status: "ACTIVE" | "EXPIRED" | "REVOKED";
+  }) | null;
+};
+/** Restore the server's independent desk slots; inactive codes must not be rendered. */
+export function qrDeskSlots(v: unknown): QrDeskSlot[] {
+  if (!object(v) || !Array.isArray(v.slots) || v.slots.length !== 2) return fail();
+  const seen = new Set<number>();
+  for (const row of v.slots) {
+    if (!object(row) || ![1, 2].includes(Number(row.slot)) || typeof row.slot !== "number" || seen.has(row.slot)) return fail();
+    seen.add(row.slot);
+    if (row.qr === null) continue;
+    const qr = row.qr;
+    if (!object(qr) || !string(qr.id) || !["FOUNDATION", "SOCIAL", "PATHWAY"].includes(String(qr.categoryCode)) ||
+        !["ACTIVE", "EXPIRED", "REVOKED"].includes(String(qr.status)) || !string(qr.expiresAt) || !Number.isFinite(Date.parse(qr.expiresAt))) return fail();
+    if (qr.status === "ACTIVE") issuedQr(qr);
+    else if (qr.token !== undefined) return fail();
+  }
+  return [...v.slots].sort((a, b) => a.slot - b.slot) as QrDeskSlot[];
+}
 export function recordedAttendance(v: unknown) {
   if (!object(v) || !string(v.id) || !["present", "late", "absent", "excused"].includes(String(v.status))) return fail();
   return v as { id: string; status: string };

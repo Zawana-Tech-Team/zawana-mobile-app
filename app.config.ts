@@ -1,10 +1,18 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
 export default function configure({ config }: ConfigContext): ExpoConfig {
-  const development =
-    process.env.APP_ENV === "development" ||
-    process.env.EAS_BUILD_PROFILE?.startsWith("development");
+  const profile = process.env.EAS_BUILD_PROFILE;
+  // A local .env must never turn a preview/production build into development.
+  const development = profile
+    ? profile.startsWith("development")
+    : process.env.APP_ENV === "development";
+  const release = profile
+    ? !development
+    : ["preview", "production"].includes(process.env.APP_ENV ?? "");
+  const androidPackage = config.android?.package;
+  if (process.env.ANDROID_PACKAGE && process.env.ANDROID_PACKAGE !== androidPackage)
+    throw new Error("ANDROID_PACKAGE must match the existing Android application ID in app.json.");
   const androidFile =
     process.env.FIREBASE_ANDROID_CONFIG || config.android?.googleServicesFile;
   const iosFile =
@@ -15,7 +23,7 @@ export default function configure({ config }: ConfigContext): ExpoConfig {
   if (
     platform === "android" &&
     (!androidConfigured ||
-      !(process.env.ANDROID_PACKAGE || config.android?.package))
+      !androidPackage)
   )
     throw new Error(
       "Supply FIREBASE_ANDROID_CONFIG and the registered ANDROID_PACKAGE before building.",
@@ -28,8 +36,35 @@ export default function configure({ config }: ConfigContext): ExpoConfig {
     throw new Error(
       "Supply FIREBASE_IOS_CONFIG and the registered IOS_BUNDLE_IDENTIFIER before building.",
     );
-  if (!development && process.env.EXPO_PUBLIC_API_URL?.startsWith("http:"))
-    throw new Error("Production builds require an HTTPS ZAWANA API endpoint.");
+  if (androidConfigured) {
+    const firebase = JSON.parse(readFileSync(androidFile!, "utf8"));
+    const client = firebase.client?.find(
+      (entry: { client_info?: { android_client_info?: { package_name?: string } } }) =>
+        entry.client_info?.android_client_info?.package_name === androidPackage,
+    );
+    if (!client || !firebase.project_info?.project_id)
+      throw new Error("Firebase Android configuration must contain the registered Android application ID.");
+    if (process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID &&
+        firebase.project_info.project_id !== process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID)
+      throw new Error("Native and public Firebase configuration must use the same Firebase project.");
+    const webClient = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+    if (webClient && !client.oauth_client?.some(
+      (entry: { client_type?: number; client_id?: string }) =>
+        entry.client_type === 3 && entry.client_id === webClient,
+    ))
+      throw new Error("Google web client ID must match the type 3 OAuth client in the Firebase Android configuration.");
+  }
+  const apiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (!development && (release || apiUrl)) {
+    let url: URL;
+    try { url = new URL(apiUrl ?? ""); }
+    catch { throw new Error("Release builds require EXPO_PUBLIC_API_URL to be a reachable HTTPS ZAWANA API endpoint."); }
+    // IP literals and local hostnames cannot serve as the deployed release API.
+    if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash ||
+        !url.hostname.includes(".") || /^\d+\.\d+\.\d+\.\d+$/.test(url.hostname) ||
+        /(^|\.)(localhost|local|internal|test|invalid|example)$/.test(url.hostname))
+      throw new Error("Release builds require a public HTTPS API URL without credentials, query parameters or fragments.");
+  }
   const nativePlugins = new Set([
     "@react-native-firebase/app",
     "@react-native-firebase/auth",
@@ -63,9 +98,10 @@ export default function configure({ config }: ConfigContext): ExpoConfig {
   ]);
   return {
     ...config,
-    name: config.name ?? "zawana-mobile-app",
+    name: config.name ?? "ZAWANA",
     slug: config.slug ?? "zawana-mobile-app",
     plugins,
+    extra: { ...config.extra, localAcceptance: profile === "development-acceptance" },
     ios: {
       ...config.ios,
       usesAppleSignIn: true,
@@ -92,9 +128,6 @@ export default function configure({ config }: ConfigContext): ExpoConfig {
     },
     android: {
       ...config.android,
-      ...(process.env.ANDROID_PACKAGE
-        ? { package: process.env.ANDROID_PACKAGE }
-        : {}),
       ...(androidConfigured ? { googleServicesFile: androidFile } : {}),
     },
   };

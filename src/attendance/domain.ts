@@ -58,11 +58,17 @@ export function qrResult(value: unknown): QrResult {
     !text(value.enrollment.id) || !text(value.enrollment.packageName) || !count(value.enrollment.sessionsRemaining)) throw invalid();
   return value as QrResult;
 }
-export type AttendanceDetail = { history: AttendanceRecord[]; summary: { attended: number; missed: number; late: number; excused: number; completedScheduled: number; percentage: number | null } };
+export type AttendanceDetail = { history: AttendanceRecord[]; summary: { attended: number; missed: number; late: number; excused: number; completedScheduled?: number; percentage?: number | null; recordedVisits?: number; sessionsUsed?: number; weeklyClassVisits?: number } };
 export function attendanceDetail(value: unknown): AttendanceDetail {
   if (!record(value) || !record(value.summary)) throw invalid();
   attendanceRecords({ records: value.history });
-  if (!["attended", "missed", "late", "excused", "completedScheduled"].every(k => count((value.summary as Record<string, unknown>)[k])) || !(value.summary.percentage === null || (count(value.summary.percentage) && value.summary.percentage <= 100))) throw invalid();
+  const summary = value.summary;
+  if (!["attended", "missed", "late", "excused"].every(k => count(summary[k]))) throw invalid();
+  const visits = ["recordedVisits", "sessionsUsed", "weeklyClassVisits"];
+  const hasVisitSummary = visits.every(k => count(summary[k]));
+  const hasCourseSummary = count(summary.completedScheduled) && (summary.percentage === null || (count(summary.percentage) && summary.percentage <= 100));
+  if (!hasVisitSummary && !hasCourseSummary) throw invalid();
+  if (visits.some(k => summary[k] !== undefined && !count(summary[k])) || (summary.completedScheduled !== undefined && !count(summary.completedScheduled)) || (summary.percentage !== undefined && summary.percentage !== null && !(count(summary.percentage) && summary.percentage <= 100))) throw invalid();
   return value as AttendanceDetail;
 }
 

@@ -5,7 +5,7 @@ import type { Reservation } from '../booking/types.ts';
 export type GymScope = 'today' | 'upcoming' | 'completed' | 'all';
 export type GymStatus = 'SCHEDULED' | 'CHECKED_IN' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
 export type GymSession = { id: string; date: string; startTime: string; endTime: string; durationMinutes: number; status: GymStatus; notes?: string | null; enrollmentId: string | null; member: { id: string; name: string }; coach: { id: string; name: string }; attendance: { userId: string; user: { id: string; name: string }; status: string }[]; enrollment: { id: string; code: string; sessionsRemaining: number; sessionsTotal: number; expiryDate: string; snapshot: { title: string } } | null; debit: { sessionId: string } | null };
-export type Notification = { id: string; title: string; body: string; read: boolean; activeInInbox: boolean; createdAt: string; type: string | null; entityId: string | null; link: string | null };
+export type Notification = { id: string; title: string; body: string; read: boolean; activeInInbox: boolean; createdAt: string; type: string | null; entityId: string | null; link: string | null; entityType?: string | null };
 export type SettlementInput = { requestKey: string; notes?: string; items: { paymentId: string; amount: number }[] };
 export type Settlement = { id: string; amount: number; status: string; submittedAt: string; receivedAt: string | null; collectorId: string; receivedById: string | null; notes: string | null; items?: { paymentId: string; amount: number }[] };
 export type FinanceRow = Reservation & { user: { id: string; name: string }; source: string; method: string | null; verificationStatus: string; payment: CollectedPayment | null; availableForHandover: number; cashHeld: number; received: number };
@@ -24,8 +24,8 @@ export function gymSession(v: unknown): GymSession {
 }
 export function gymSessions(v: unknown): GymSession[] { if (!Array.isArray(v)) return invalid(); return v.map(gymSession); }
 export function notification(v: unknown): Notification {
-  if (!obj(v) || !['id','title','body','createdAt'].every(k => text(v[k])) || typeof v.read !== 'boolean' || typeof v.activeInInbox !== 'boolean' || !['type','entityId','link'].every(k => nullable(v[k]))) return invalid();
-  return v as Notification;
+  if (!obj(v) || !['id','title','body','createdAt'].every(k => text(v[k])) || typeof v.read !== 'boolean' || (typeof v.activeInInbox !== 'boolean' && typeof v.actionAvailable !== 'boolean') || !['type','entityId','link'].every(k => nullable(v[k]))) return invalid();
+  return { ...v, activeInInbox: typeof v.activeInInbox === 'boolean' ? v.activeInInbox : v.actionAvailable } as Notification;
 }
 export function notifications(v: unknown): Notification[] { if (!Array.isArray(v)) return invalid(); return v.map(notification); }
 export function settlement(v: unknown): Settlement {
@@ -62,4 +62,9 @@ export function sessionHasEnded(date: string, time: string, now = new Date()) {
   if (!match) return false;
   const hour=match[3]?Number(match[1])%12+(match[3].toUpperCase()==='PM'?12:0):Number(match[1]);
   return hour*60+Number(match[2]) <= Number(part('hour'))*60+Number(part('minute'));
+}
+
+export function notificationPage(v: unknown): { data: Notification[]; pagination: { page: number; totalPages: number }; unreadCount: number } {
+ if (!obj(v) || !obj(v.pagination) || !count(v.pagination.page) || v.pagination.page < 1 || !count(v.pagination.totalPages) || !count(v.unreadCount)) return invalid();
+ return { data: notifications(v.data), pagination: { page: v.pagination.page, totalPages: v.pagination.totalPages }, unreadCount: v.unreadCount };
 }

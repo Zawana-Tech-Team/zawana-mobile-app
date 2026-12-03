@@ -25,7 +25,7 @@ async function login(role,email=role+'@mobile.test') {
  await p.getByTestId('sign-in-password').fill(m.password);
  const response=p.waitForResponse(r=>r.url().endsWith('/api/auth/mobile/email-login')&&r.request().method()==='POST');
  await p.getByTestId('password-submit').click();const session=await (await response).json();assert.equal(session.user.role,role);
- await p.getByRole('tab',{name:role==='member'?'Performance':role==='coach'?'Calendar':'Overview',exact:true}).waitFor();
+ await p.getByRole('tab',{name:role==='member'?'Attendance':role==='coach'?'Calendar':'Overview',exact:true}).waitFor();
  checks.push({check:'UI password sign-in',role});return {context,p,session};
 }
 const tab=(p,name)=>p.getByRole('tab',{name,exact:true}).filter({visible:true}).click();
@@ -46,7 +46,7 @@ async function shot(p,name){await p.screenshot({path:path.join(out,name+'.png')}
  await tab(p,'History');await visible(p,'notification-'+m.noticeId).click();await shot(p,'coach-notification-detail');await button(p,'Done with Session update');
  await tab(p,'Calendar');await p.setViewportSize({width:320,height:740});await shot(p,'coach-upcoming-320');
  assert.equal(requests.some(url=>url.includes('/private-training')||url.includes('/gym/')),false);checks.push({check:'Coach default calendar, five badminton tabs, tap disclosures and no Gym API requests'});
- const member=await login('member'),mp=member.p;await tab(mp,'Performance');await visible(mp,'calendar-day-'+m.today).waitFor();await shot(mp,'member-attendance-390');
+ const member=await login('member'),mp=member.p;await tab(mp,'Attendance');await visible(mp,'calendar-day-'+m.today).waitFor();await shot(mp,'member-attendance-390');
  await visible(mp,'attendance-row-course-'+m.attendanceId).click();await shot(mp,'member-attendance-detail');await mp.getByRole('button',{name:'Done with Session details',exact:true}).filter({visible:true}).click();await button(mp,'Summary');await shot(mp,'member-attendance-summary');await button(mp,'Done with Monthly summary');
  await mp.getByRole('button',{name:'My packages',exact:true}).filter({visible:true}).click();await mp.getByRole('tab',{name:'My packages',exact:true}).filter({visible:true}).waitFor();const pass=mp.getByTestId(/^package-pass-/).filter({visible:true}).first();await pass.waitFor();await shot(mp,'member-packages-390');await pass.click();await shot(mp,'member-package-detail');await button(mp,'Done with Package details');
  await tab(mp,'Explore');await shot(mp,'member-package-explore');await mp.getByRole('button',{name:/^Foundation/i}).filter({visible:true}).first().click();await shot(mp,'member-explore-detail');await button(mp,'Done with Explore package');

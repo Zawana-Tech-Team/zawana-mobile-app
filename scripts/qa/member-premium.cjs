@@ -25,7 +25,7 @@ async function login(role,email=role+'@mobile.test') {
  await p.getByTestId('sign-in-password').fill(m.password);
  const response=p.waitForResponse(r=>r.url().endsWith('/api/auth/mobile/email-login')&&r.request().method()==='POST');
  await p.getByTestId('password-submit').click();const session=await (await response).json();assert.equal(session.user.role,role);
- await p.getByRole('tab',{name:role==='member'?'Performance':role==='coach'?'Calendar':'Overview',exact:true}).waitFor();
+ await p.getByRole('tab',{name:role==='member'?'Attendance':role==='coach'?'Calendar':'Overview',exact:true}).waitFor();
  checks.push({check:'UI password sign-in',role});return {context,p,session};
 }
 const tab=(p,name)=>p.getByRole('tab',{name,exact:true}).filter({visible:true}).click();

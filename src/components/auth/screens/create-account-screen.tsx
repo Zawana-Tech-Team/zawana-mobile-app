@@ -43,9 +43,18 @@ export function CreateAccountScreen() {
         );
       if (!isDateOfBirth(draft.dateOfBirth ?? ""))
         throw new Error("Use a valid date of birth in YYYY-MM-DD format.");
-      const existing = await auth.api.accountCheck({ email: draft.email.trim().toLowerCase(), phone: draft.phone.replace(/[\s().-]/g, "") });
-      if (existing.emailExists) throw new Error("This email already has a ZAWANA account. Sign in or link your existing account.");
-      if (existing.phoneExists) throw new Error("This phone number already has a ZAWANA account. Sign in or link your existing account.");
+      const existing = await auth.api.accountCheck({
+        email: draft.email.trim().toLowerCase(),
+        phone: draft.phone.replace(/[\s().-]/g, ""),
+      });
+      if (existing.emailExists)
+        throw new Error(
+          "This email already has a ZAWANA account. Sign in or link your existing account.",
+        );
+      if (existing.phoneExists)
+        throw new Error(
+          "This phone number already has a ZAWANA account. Sign in or link your existing account.",
+        );
       if (!auth.hasPhoneProof) {
         const status = await auth.sendPhoneOtp(draft.phone, "signup");
         if (status === null) router.push("/verify");
@@ -68,12 +77,22 @@ export function CreateAccountScreen() {
     });
   return (
     <AuthLayout
-      title="Create Your Account"
-      description={"Tell us a bit about yourself\nto get started."}
+      title="A few details."
+      scene="profile"
+      progress={{ step: 2, total: 3 }}
+      busy={task.loading}
+      action={
+        <PrimaryButton
+          label="Continue"
+          onPress={submit}
+          loading={task.loading}
+          testID="account-continue"
+        />
+      }
+      description="Your name and contact details help us look after your bookings."
       centered
       onBack={() => router.back()}
       logoSize={124}
-      contentStyle={{ paddingTop: 20 }}
       testID="create-account-screen"
     >
       <View style={styles.fields}>
@@ -82,6 +101,7 @@ export function CreateAccountScreen() {
           labelPlacement="inside"
           icon="person"
           value={draft.name}
+          editable={!task.loading}
           onChangeText={(name) => update({ name })}
           autoComplete="name"
           maxLength={100}
@@ -92,7 +112,7 @@ export function CreateAccountScreen() {
           labelPlacement="inside"
           value={draft.email}
           onChangeText={(email) => update({ email })}
-          editable={!auth.identity}
+          editable={!auth.identity && !task.loading}
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
@@ -103,6 +123,12 @@ export function CreateAccountScreen() {
           label="Phone Number"
           labelPlacement="inside"
           icon="phone"
+          editable={!task.loading && !auth.hasPhoneProof}
+          trailing={
+            auth.hasPhoneProof ? (
+              <AuthIcon name="check" color={authColors.success} />
+            ) : undefined
+          }
           value={draft.phone}
           onChangeText={(phone) => update({ phone })}
           keyboardType="phone-pad"
@@ -115,6 +141,7 @@ export function CreateAccountScreen() {
           label="Date of Birth (Optional)"
           labelPlacement="inside"
           icon="calendar"
+          editable={!task.loading}
           value={draft.dateOfBirth ?? ""}
           onChangeText={(dateOfBirth) => update({ dateOfBirth })}
           placeholder="YYYY-MM-DD"
@@ -125,6 +152,7 @@ export function CreateAccountScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Choose gender"
+          disabled={task.loading}
           onPress={() => setGenderOpen(true)}
           style={styles.gender}
         >
@@ -137,8 +165,7 @@ export function CreateAccountScreen() {
         </Pressable>
       </View>
       <Text style={styles.localNotice}>
-        Date of birth, gender, and interests are kept on this device while
-        extended member profiles are being added.
+        Optional details are kept on this device.
       </Text>
       <AuthErrorMessage message={task.error} />
       <Pressable
@@ -153,12 +180,6 @@ export function CreateAccountScreen() {
           Already have a ZAWANA account? Link it
         </Text>
       </Pressable>
-      <PrimaryButton
-        label="Continue"
-        onPress={submit}
-        loading={task.loading}
-        testID="account-continue"
-      />
       <Text style={styles.terms}>By continuing, you agree to our</Text>
       <View style={styles.policyRow}>
         <Pressable
@@ -224,11 +245,11 @@ const styles = StyleSheet.create({
     gap: 12,
     borderWidth: 1,
     borderColor: authColors.outline,
-    borderRadius: 10,
+    borderRadius: 16,
     backgroundColor: "#FFFFFFCC",
   },
   caption: { color: authColors.muted, fontSize: 12, lineHeight: 18 },
-  genderValue: { color: authColors.navy, fontSize: 17 },
+  genderValue: { color: authColors.navy, fontSize: 16 },
   localNotice: {
     color: authColors.muted,
     fontSize: 12,

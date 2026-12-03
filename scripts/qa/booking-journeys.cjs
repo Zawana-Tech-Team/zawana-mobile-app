@@ -27,7 +27,7 @@ async function login(role) {
  await p.getByTestId('sign-in-password').fill(m.password);
  const response=p.waitForResponse(r=>r.url().endsWith('/api/auth/mobile/email-login')&&r.request().method()==='POST');
  await p.getByTestId('password-submit').click();const session=await (await response).json();assert.equal(session.user.role,role);
- await p.getByRole('tab',{name:role==='member'?'Performance':role==='coach'?'Calendar':'Overview',exact:true}).waitFor();
+ await p.getByRole('tab',{name:role==='member'?'Attendance':role==='coach'?'Calendar':'Overview',exact:true}).waitFor();
  checks.push({check:'UI password sign-in',role});return {context,p,session};
 }
 async function apiRequest(session, endpoint, body, method=body?'POST':'GET') {
@@ -43,7 +43,7 @@ async function open(p,route) {
  if(route.startsWith('/bookings/')) { await tab('My Bookings');return visible(p,'booking-row-'+route.split('/').pop()).getByRole('button',{name:'Manage booking',exact:true}).click(); }
  if(route==='/private-course'){await tab('Services');await visible(p,'service-badminton').click();return visible(p,'badminton-private-course').click();}
  if(route==='/membership'){await tab('Services');await visible(p,'service-badminton').click();return visible(p,'badminton-packages').click();}
- if(route==='/attendance')return tab('Performance');
+ if(route==='/attendance')return tab('Attendance');
  throw Error('Unknown route '+route);
 }
 async function rental(p,date,time=480,court) {
@@ -51,7 +51,7 @@ async function rental(p,date,time=480,court) {
  if(process.env.BRAND_QA==='1'){assert.equal(await visible(p,'rental-time-'+time).evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(16, 23, 71)');await shot(p,'navy-selected-time');}
  await visible(p,'rental-next').click();
  await visible(p,'calendar-day-'+date).click(); await visible(p,'rental-next').click();
- await visible(p,'floor-2').click(); await shot(p,'rental-floor'); await visible(p,'rental-next').click();
+ await visible(p,'building-floor-2').click(); await shot(p,'rental-floor'); await visible(p,'rental-next').click();
  await visible(p,'court-'+court).click(); await shot(p,'rental-court'); await visible(p,'rental-next').click();
 }
 (async()=>{
@@ -80,7 +80,7 @@ async function rental(p,date,time=480,court) {
  await p.getByRole('button',{name:'Edit session 1',exact:true}).filter({visible:true}).click();
  await visible(p,'rental-time-540').click();await visible(p,'rental-next').click();
  // The original date remains selected while editing.
- await visible(p,'rental-next').click();await visible(p,'floor-2').click();await visible(p,'rental-next').click();await visible(p,'court-'+court.id).click();await visible(p,'rental-next').click();
+ await visible(p,'rental-next').click();await visible(p,'building-floor-2').click();await visible(p,'rental-next').click();await visible(p,'court-'+court.id).click();await visible(p,'rental-next').click();
  await p.getByRole('button',{name:'Edit session 1',exact:true}).filter({visible:true}).waitFor();assert.equal(await p.getByRole('button',{name:'Edit session 2',exact:true}).filter({visible:true}).count(),0);
  const createResponse=p.waitForResponse(r=>r.url().endsWith('/api/bookings')&&r.request().method()==='POST');
  await visible(p,'booking-primary').click();const created=await (await createResponse).json();assert(created.booking?.id);const id=created.booking.id;
@@ -103,7 +103,7 @@ async function rental(p,date,time=480,court) {
  } else { await p.getByTestId(/^private-coach-/).filter({visible:true}).first().click();await visible(p,'private-next').click(); }
  await visible(p,'calendar-day-'+m.tomorrow).click();await visible(p,'private-next').click();
  await p.getByTestId(/^private-time-\d+$/).filter({visible:true}).and(p.locator(':not([aria-disabled=true])')).first().click();await visible(p,'private-next').click();
- await visible(p,'floor-2').click();await visible(p,'private-next').click();
+ await visible(p,'building-floor-2').click();await visible(p,'private-next').click();
  await p.getByTestId(/^court-/).filter({visible:true}).and(p.locator(':not([aria-disabled=true])')).first().click();await visible(p,'private-next').click();await shot(p,'private-review');
  const request=p.waitForResponse(r=>r.url().endsWith('/api/member/private-courses')&&r.request().method()==='POST');await visible(p,'private-next').click();assert.equal((await request).status(),201);checks.push({check:'Package-coach-date-time-floor-court private request persisted'});
  await open(p,'/bookings');await p.getByRole('tab',{name:'Coaching',exact:true}).filter({visible:true}).click();await shot(p,'booking-history');
@@ -115,13 +115,13 @@ async function rental(p,date,time=480,court) {
  if(process.env.MULTI_COURT_QA==='1') {
   await open(p,'/book');await p.setViewportSize({width:390,height:844});
   await visible(p,'rental-time-480').click();await visible(p,'rental-time-540').click();await visible(p,'rental-next').click();
-  await visible(p,'calendar-day-'+rentalDate).click();await visible(p,'rental-next').click();await visible(p,'floor-2').click();await visible(p,'rental-next').click();
+  await visible(p,'calendar-day-'+rentalDate).click();await visible(p,'rental-next').click();await visible(p,'building-floor-2').click();await visible(p,'rental-next').click();
   const avail=await apiRequest(member.session,'/court-booking/availability?date='+rentalDate);assert.equal(avail.status,200);
   const free=avail.data.courts.filter(c=>[480,540].every(min=>avail.data.slots.some(s=>s.courtId===c.id&&s.startMinute===min&&s.available&&s.status==='available')));
   const downstairs=free.filter(c=>c.surface==='2nd Floor').slice(0,2),upstairs=free.find(c=>c.surface==='6th Floor');assert.equal(downstairs.length,2);assert(upstairs);
   for(const c of downstairs)await visible(p,'court-'+c.id).click();
   await visible(p,'court-'+downstairs[1].id).click();assert.equal(await visible(p,'court-'+downstairs[1].id).getAttribute('aria-selected'),'false');await visible(p,'court-'+downstairs[1].id).click();
-  await shot(p,'multiple-courts');await visible(p,'rental-another-floor').click();await visible(p,'floor-6').click();await visible(p,'rental-next').click();await visible(p,'court-'+upstairs.id).click();await shot(p,'multiple-floors');await visible(p,'rental-next').click();
+  await shot(p,'multiple-courts');await p.getByRole('button',{name:'Go back',exact:true}).filter({visible:true}).click();await visible(p,'building-floor-6').click();await visible(p,'rental-next').click();await visible(p,'court-'+upstairs.id).click();await shot(p,'multiple-floors');await visible(p,'rental-next').click();
   await p.getByRole('button',{name:'Edit session 6',exact:true}).filter({visible:true}).waitFor();await shot(p,'multiple-courts-review');
   const pickedIds=[...downstairs.map(c=>c.id),upstairs.id];const expected=avail.data.slots.filter(s=>pickedIds.includes(s.courtId)&&[480,540].includes(s.startMinute)).reduce((sum,s)=>sum+s.price,0);
   const response=p.waitForResponse(r=>r.url().endsWith('/api/bookings')&&r.request().method()==='POST');await visible(p,'booking-primary').click();const res=await response;assert.equal(res.status(),201);const result=await res.json();assert.equal(result.bookings.length,6);assert.equal(new Set(result.bookings.map(b=>b.courtId)).size,3);assert(result.bookings.every(b=>b.status==='CONFIRMED'));assert.equal(result.totalPrice,expected);checks.push({check:'Three courts across both floors, two hours each, atomically confirmed by backend',bookingCount:6});

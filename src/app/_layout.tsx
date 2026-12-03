@@ -1,22 +1,29 @@
+import { NativePushProvider } from "@/notifications/native-provider";
+import { useDeferredDeepLink } from "@/navigation/use-deferred-deep-link";
+import { ConnectivityProvider } from "@/connectivity/provider";
+import { LanguageProvider } from "@/localization/provider";
 import '../global.css';
 import { Stack } from "expo-router";
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { AuthProvider, useAuth } from '@/auth/auth-provider';
 import { sessionNavigation } from '@/auth/navigation-policy';
 
 export default function RootLayout() {
-  return <AuthProvider><SessionNavigator /></AuthProvider>;
+  return <AuthProvider><LanguageProvider><ConnectivityProvider><NativePushProvider><SessionNavigator /></NativePushProvider></ConnectivityProvider></LanguageProvider></AuthProvider>;
 }
 
 function SessionNavigator() {
+  useDeferredDeepLink();
+  const reduced = useReducedMotion();
   const auth = useAuth();
   const policy = sessionNavigation(auth);
   return (
     <View style={styles.root}>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#FFFEFC' } }}>
+      <Stack screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'fade', contentStyle: { backgroundColor: '#FFFEFC' } }}>
         <Stack.Screen name="index" />
         <Stack.Protected guard={policy.authentication}>
           <Stack.Screen name="(auth)" />

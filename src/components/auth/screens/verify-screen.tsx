@@ -11,7 +11,6 @@ import {
   AuthLayout,
   FooterServices,
   PrimaryButton,
-  SecondaryButton,
   VerificationCodeInput,
   authColors,
 } from "../ui";
@@ -31,7 +30,9 @@ export function VerifyScreen() {
     setCode("");
     void auth
       .cancelPhoneOtp()
-      .then(() => router.replace("/sign-in"))
+      .then(() =>
+        router.replace(auth.phoneIntent === "signup" ? "/sign-up" : "/sign-in"),
+      )
       .catch(() =>
         task.setError("Could not clear verification. Please retry."),
       );
@@ -50,41 +51,70 @@ export function VerifyScreen() {
       if (!phoneNumber)
         throw new Error("Return to Sign In and enter a mobile phone number.");
       const status = await auth.sendPhoneOtp(phoneNumber);
+      setCode("");
       if (status === "profile-required") router.replace("/create-account");
-      else if (status === "link-required") throw new Error("This phone number has conflicting account details. Contact ZAWANA support.");
-      else if (status === "registration-password-required") router.replace("/set-password");
-      else if (status && status !== "authenticated") throw new Error("ZAWANA could not validate the phone session. Please retry.");
+      else if (status === "link-required")
+        throw new Error(
+          "This phone number has conflicting account details. Contact ZAWANA support.",
+        );
+      else if (status === "registration-password-required")
+        router.replace("/set-password");
+      else if (status && status !== "authenticated")
+        throw new Error(
+          "ZAWANA could not validate the phone session. Please retry.",
+        );
     });
   const verify = () =>
     task.run(async () => {
+      if (code.length !== 6)
+        throw new Error("Enter all 6 digits from your SMS message.");
       const submittedCode = code;
       setCode("");
       const status = await auth.verifyPhoneOtp(submittedCode);
       if (status === "profile-required") router.replace("/create-account");
-      else if (status === "link-required") throw new Error("This phone number has conflicting account details. Contact ZAWANA support.");
-      else if (status === "registration-password-required") router.replace("/set-password");
-      else if (status !== "authenticated") throw new Error("Your phone was verified, but ZAWANA could not authorize the member session. Please retry.");
+      else if (status === "link-required")
+        throw new Error(
+          "This phone number has conflicting account details. Contact ZAWANA support.",
+        );
+      else if (status === "registration-password-required")
+        router.replace("/set-password");
+      else if (status !== "authenticated")
+        throw new Error(
+          "Your phone was verified, but ZAWANA could not authorize the member session. Please retry.",
+        );
     });
   return (
     <AuthLayout
-      title="Verify Your Number"
+      title="Check your messages."
+      scene="code"
+      eyebrow="VERIFY YOUR NUMBER"
+      busy={task.loading}
+      action={
+        <PrimaryButton
+          label="Verify & Continue"
+          onPress={verify}
+          loading={task.loading}
+          disabled={!auth.phoneChallenge?.resumable || code.length !== 6}
+          testID="verify-submit"
+        />
+      }
       centered
       description="We’ve sent a 6-digit code to"
       onBack={edit}
       variant="photo"
       childrenSpacing={0}
-      contentStyle={{ paddingTop: 26, paddingHorizontal: 29 }}
+      contentStyle={{ paddingHorizontal: 26 }}
       footer={<FooterServices />}
       testID="verify-screen"
     >
       <View style={styles.identity}>
-        <Text style={styles.number}>
-          {displayPhone || "your phone number"}
-        </Text>
+        <Text style={styles.number}>{displayPhone || "your phone number"}</Text>
         <Pressable
           accessibilityRole="button"
           hitSlop={8}
           onPress={edit}
+          disabled={task.loading}
+          accessibilityState={{ disabled: task.loading }}
           style={styles.edit}
         >
           <Text style={styles.link}>Edit</Text>
@@ -100,14 +130,11 @@ export function VerifyScreen() {
       />
       {!auth.phoneChallenge?.resumable ? (
         <Text style={styles.instructions}>
-          Request a new SMS code to continue. Verification codes and credentials
-          are not saved when the app closes.
+          Request a new SMS code to continue.
         </Text>
       ) : null}
       <View style={styles.resend}>
-        <Text style={styles.body}>
-          Didn’t receive the code?
-        </Text>
+        <Text style={styles.body}>Didn’t receive the code?</Text>
         <Pressable
           accessibilityRole="button"
           disabled={seconds > 0 || task.loading}
@@ -117,31 +144,12 @@ export function VerifyScreen() {
         >
           <Text style={styles.link}>
             {seconds
-              ? `Resend in 00:${String(seconds).padStart(2, "0")}`
+              ? `Resend in ${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`
               : "Resend"}
           </Text>
         </Pressable>
       </View>
       <AuthErrorMessage message={task.error} />
-      <PrimaryButton
-        label="Verify & Continue"
-        onPress={verify}
-        loading={task.loading}
-        disabled={
-          !auth.phoneChallenge?.resumable || code.length !== 6
-        }
-        testID="verify-submit"
-      />
-      <View style={styles.divider}>
-        <View style={styles.line} />
-        <Text style={styles.body}>or</Text>
-        <View style={styles.line} />
-      </View>
-      <SecondaryButton
-        label="Call Me Instead"
-        onPress={() => task.setError("Voice verification is not available. Contact ZAWANA staff for account recovery.")}
-        icon="phone"
-      />
     </AuthLayout>
   );
 }
@@ -160,7 +168,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     flexShrink: 1,
   },
-  edit: { minHeight: 28, justifyContent: "center" },
+  edit: { minHeight: 44, justifyContent: "center" },
   link: { color: authColors.goldDark, fontSize: 14 },
   body: { color: authColors.muted, fontSize: 13 },
   instructions: {

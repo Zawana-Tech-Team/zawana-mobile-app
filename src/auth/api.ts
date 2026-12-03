@@ -1,10 +1,14 @@
-import { gymSessions, gymSession, notifications, notification, finance, settlement, type GymScope, type GymStatus, type SettlementInput } from "../coach/domain.ts";
-import { privateCourses, courseAvailability, courseBookings, courseBooking, bookingEnvelope, paymentEnvelope, type CourseInput, type CourseAvailabilityInput } from "../booking/private-course.ts";
+import { pushConfig, type PushRegistration, type PushProof } from "../notifications/push-types.ts";
+import { paymentConfirmation, paymentRecordsPage, paymentRecord } from "../activity/payments.ts";
+import { bookingRequests, privateReplacements, memberRefunds, rescheduleSession, replacementQuote, replacementSlots, mutationStatus } from '../activity/domain.ts';
+import { renewalQuote } from '../membership/domain.ts';
+import { gymSessions, gymSession, notificationPage, notifications, notification, finance, settlement, type GymScope, type GymStatus, type SettlementInput } from "../coach/domain.ts";
+import { privateCourses, courseAvailability, courseBookings, courseBooking, bookingEnvelope,  type CourseInput, type CourseAvailabilityInput } from "../booking/private-course.ts";
 import { availability, monthAvailability, bookingResult, reservation, reservations } from "../booking/validation.ts";
 import type { BookingInput } from "../booking/types.ts";
 import { attendanceRecords, attendanceDetail, qrPreview, qrResult } from "../attendance/domain.ts";
 import { courtChangeDetail, courtChangeQuote, courtCancellation, type CourtTarget } from "../booking/changes.ts";
-import { staffBooking, staffBookings, staffCourtBookings, coachCalendar, collectedPayment, staffCatalog, memberMatches, staffCreated, issuedQr, recordedAttendance, coachProfiles, paymentAttempts, paymentAdjustment, type StaffCourseInput, type ManagedCourseInput } from "../staff/domain.ts";
+import { staffBooking, staffBookings, staffCourtBookings, coachCalendar, collectedPayment, staffCatalog, memberMatches, staffCreated, issuedQr, qrDeskSlots, recordedAttendance, coachProfiles, paymentAttempts, paymentAdjustment, type StaffCourseInput, type ManagedCourseInput } from "../staff/domain.ts";
 import { AuthError, authHttpError, sanitizeAuthError } from "./errors.ts";
 import type {
   AppUser,
@@ -22,6 +26,8 @@ type RequestOptions = { signal?: AbortSignal; idempotencyKey?: string };
 type ApiOptions = {
   /** Origin or API base including /api; EXPO_PUBLIC_API_URL is used when omitted. */
   baseUrl?: string;
+  /** Only the explicitly generated emulator-acceptance build may use its local port 8000 API. */
+  allowLocalInsecure?: boolean;
   getIdToken: (forceRefresh?: boolean) => Promise<string>;
   refreshSession?: () => Promise<void>;
   onSessionInvalid?: (token: string) => Promise<void>;
@@ -180,7 +186,7 @@ export function createAuthApi(options: ApiOptions) {
     }
     if (
       !["http:", "https:"].includes(url.protocol) ||
-      (process.env.NODE_ENV === "production" && url.protocol !== "https:") ||
+      (process.env.NODE_ENV === "production" && url.protocol !== "https:" && !(options.allowLocalInsecure === true && url.protocol === "http:" && ["localhost", "127.0.0.1", "10.0.2.2", "[::1]"].includes(url.hostname) && url.port === "8000")) ||
       url.username ||
       url.password ||
       url.search ||
@@ -306,7 +312,7 @@ export function createAuthApi(options: ApiOptions) {
               "Request a new phone code.",
               { status: response.status },
             );
-          if (path.startsWith("/notifications") || path.startsWith("/gym/") || path.startsWith("/staff/") || path.startsWith("/coach/") || path.startsWith("/attendance") || path.startsWith("/check-in/") || path.startsWith("/court-booking/") || path.startsWith("/bookings") || path.startsWith("/private-courses") || path.startsWith("/member/private-courses") || path.startsWith("/member/check-in") || path.startsWith("/member/badminton-packages"))
+          if (path.startsWith("/payments/") || path.startsWith("/transactions") || path.startsWith("/rescheduling/") || path.startsWith("/member/badminton-enrollments/") || path.startsWith("/profile") || path.startsWith("/notifications") || path.startsWith("/gym/") || path.startsWith("/staff/") || path.startsWith("/coach/") || path.startsWith("/attendance") || path.startsWith("/check-in/") || path.startsWith("/court-booking/") || path.startsWith("/bookings") || path.startsWith("/private-courses") || path.startsWith("/member/private-courses") || path.startsWith("/member/check-in") || path.startsWith("/member/badminton-packages"))
             throw new AuthError(response.status === 409 && failure?.code === "BOOKING_BUSY" ? "unavailable" : response.status === 409 ? "bookingConflict" : response.status === 404 ? "notFound" : response.status === 400 ? "invalidInput" : response.status === 401 ? "sessionExpired" : response.status === 403 ? "forbidden" : "unavailable", response.status < 500 && typeof failure?.message === "string" ? failure.message : "Reservations are unavailable right now. Please try again.", {status:response.status});
           throw authHttpError(response.status, retryAfter(response));
         }
@@ -345,8 +351,27 @@ export function createAuthApi(options: ApiOptions) {
   const session = (requestOptions?: RequestOptions) =>
     request("/auth/session", "POST", {}, authSession, requestOptions);
   return {
+    getNativePushConfig: (options?: RequestOptions) => request('/notifications/native/config', 'GET', undefined, pushConfig, options),
+    registerNativePush: (input: PushRegistration, options?: RequestOptions) => request('/notifications/native/devices', 'POST', input, (v) => { if (!isRecord(v) || v.enabled !== true || v.id !== input.id) throw invalidResponse(); return { enabled: true }; }, options),
+    revokeNativePush: (proof: PushProof) => request('/notifications/native/devices', 'DELETE', { id: proof.id, secret: proof.secret, binding: proof.binding }, (v) => { if (!isRecord(v) || v.enabled !== false) throw invalidResponse(); return { enabled: false }; }, {}, null),
+    getNativePushNotification: (id: string, options?: RequestOptions) => request(`/notifications/native/inbox/${encodeURIComponent(id)}`, 'GET', undefined, notification, options),
+    getMemberPayments: (page: number, category: string, options?: RequestOptions) => request(`/transactions?${new URLSearchParams({ page: String(page), limit: '20', business: 'Badminton', ledger: 'payments', ...(category ? { category } : {}) })}`, 'GET', undefined, paymentRecordsPage, options),
+    getPaymentReceipt: (id: string, options?: RequestOptions) => request(`/payments/${encodeURIComponent(id)}`, 'GET', undefined, paymentRecord, options),
+    confirmBookingPayment: (id: string) => request('/payments/confirm', 'POST', { resourceType: 'booking', resourceId: id, confirmed: true, method: 'Manual (simulated)' }, paymentConfirmation),
+    getBookingRequests: (options?: RequestOptions) => request('/rescheduling/requests', 'GET', undefined, bookingRequests, options),
+    getPrivateReplacements: (options?: RequestOptions) => request('/rescheduling/private', 'GET', undefined, privateReplacements, options),
+    getMemberRefunds: (options?: RequestOptions) => request('/rescheduling/refunds/mine', 'GET', undefined, memberRefunds, options),
+    respondBookingRequest: (id: string, action: 'ADMIN_HANDLING' | 'REFUND_REQUESTED') => request(`/rescheduling/requests/${encodeURIComponent(id)}/respond`, 'POST', { action }, mutationStatus),
+    startReschedule: (id: string, requestId?: string) => request(`/rescheduling/member/bookings/${encodeURIComponent(id)}/session`, 'POST', requestId ? { requestId } : {}, rescheduleSession),
+    getReplacementSlots: (id: string, date: string, courtId: string, options?: RequestOptions) => request(`/rescheduling/requests/${encodeURIComponent(id)}/availability?${new URLSearchParams({ date, courtId })}`, 'GET', undefined, replacementSlots, options),
+    quoteReplacement: (id: string, target: CourtTarget, options?: RequestOptions) => request(`/rescheduling/requests/${encodeURIComponent(id)}/quote`, 'POST', target, replacementQuote, options),
+    confirmReplacement: (id: string, input: { target: CourtTarget; revision: string; acknowledged: boolean; paymentConfirmed: boolean }) => request(`/rescheduling/requests/${encodeURIComponent(id)}/confirm`, 'POST', input, mutationStatus),
+    decideReplacement: (id: string, decision: 'approve' | 'reject' | 'withdraw', reason: string) => request(`/rescheduling/private/proposals/${encodeURIComponent(id)}/decision`, 'POST', { decision, reason }, mutationStatus),
+    getRenewalQuote: (id: string, options?: RequestOptions) => request(`/member/badminton-enrollments/${encodeURIComponent(id)}/renewal`, 'GET', undefined, renewalQuote, options),
+    renewPackage: (id: string, revision: string, requestKey: string) => request(`/member/badminton-enrollments/${encodeURIComponent(id)}/renew`, 'POST', { revision, requestKey, confirmed: true }, mutationStatus),
     getCoachTraining: (scope: GymScope, options?: RequestOptions) => request(`/coach/private-training?scope=${scope}`, 'GET', undefined, gymSessions, options),
     updateCoachTraining: (id: string, status: Exclude<GymStatus,'SCHEDULED'>, presentMemberIds?: string[]) => request(`/gym/private-training/${encodeURIComponent(id)}/status`, 'PATCH', {status,...(presentMemberIds ? {presentMemberIds} : {})}, gymSession),
+    getNotificationsPage: (page: number, options?: RequestOptions) => request(`/notifications?page=${page}&limit=20`, "GET", undefined, notificationPage, options),
     getNotifications: (history = false, options?: RequestOptions) => request(`/notifications${history ? '?history=1' : ''}`, 'GET', undefined, notifications, options),
     readNotification: (id: string) => request(`/notifications/${encodeURIComponent(id)}/read`, 'PATCH', {}, notification),
     getCourseFinance: (options?: RequestOptions, filters: { from?: string; to?: string; paymentSource?: string; paymentStatus?: string; paymentMethod?: string; status?: string } = {}) => {
@@ -376,7 +401,8 @@ export function createAuthApi(options: ApiOptions) {
     getStaffCatalog: (options?: RequestOptions) => request("/staff/private-courses/catalog", "GET", undefined, staffCatalog, options),
     searchStaffMembers: (q: string, options?: RequestOptions) => request(`/staff/private-courses/members?${new URLSearchParams({ q })}`, "GET", undefined, memberMatches, options),
     createStaffCourse: (input: StaffCourseInput) => request("/staff/private-courses/bookings", "POST", input, staffCreated),
-    issueEntryQr: (categoryCode: "FOUNDATION" | "SOCIAL" | "PATHWAY") => request("/check-in/qr", "POST", { categoryCode }, issuedQr),
+    getEntryQrSlots: (options?: RequestOptions) => request("/check-in/qr", "GET", undefined, qrDeskSlots, options),
+    issueEntryQr: (categoryCode: "FOUNDATION" | "SOCIAL" | "PATHWAY", desk?: { slot: 1 | 2; regenerate: boolean }) => request("/check-in/qr", "POST", { categoryCode, ...desk }, issuedQr),
     revokeEntryQr: (id: string) => request(`/check-in/qr/${encodeURIComponent(id)}`, "DELETE", undefined, (v) => { if (!isRecord(v) || v.revoked !== true) throw invalidResponse(); return v; }),
     markCourseAttendance: (id: string, status: "present" | "late" | "absent" | "excused", notes: string, reason?: string) => request(`/attendance/courses/${encodeURIComponent(id)}/mark`, "POST", { status, notes, ...(reason ? { reason } : {}) }, recordedAttendance),
     correctPackageAttendance: (id: string, status: "present" | "late" | "absent" | "excused", reason: string) => request(`/attendance/packages/${encodeURIComponent(id)}/mark`, "POST", { status, reason }, recordedAttendance),
@@ -389,8 +415,8 @@ export function createAuthApi(options: ApiOptions) {
     getPrivateCourseAvailability: (input: CourseAvailabilityInput, options?: RequestOptions) => request(`/private-courses/availability?${new URLSearchParams(Object.entries(input).map(([key, value]) => [key, String(value)]))}`, "GET", undefined, courseAvailability, options),
     requestPrivateCourse: (input: CourseInput) => request("/member/private-courses", "POST", input, bookingEnvelope),
     cancelPrivateCourse: (id: string) => request(`/member/private-courses/${encodeURIComponent(id)}/cancel`, "POST", {}, courseBooking),
-    payPrivateCourse: (id: string) => request(`/member/private-courses/${encodeURIComponent(id)}/pay`, "POST", {}, paymentEnvelope),
-    purchaseBadmintonPackage: (id: string) => request(`/member/badminton-packages/${encodeURIComponent(id)}/purchase`, "POST", {}, (value) => {
+    payPrivateCourse: (id: string) => request(`/member/private-courses/${encodeURIComponent(id)}/pay`, "POST", { confirmed: true }, paymentConfirmation),
+    purchaseBadmintonPackage: (id: string, requestKey: string) => request(`/member/badminton-packages/${encodeURIComponent(id)}/purchase`, "POST", { confirmed: true, requestKey }, (value) => {
       if (!isRecord(value) || !isRecord(value.purchase) || !isRecord(value.enrollment) || value.purchase.packageId !== id || value.enrollment.packageId !== id) throw invalidResponse();
       return value;
     }),

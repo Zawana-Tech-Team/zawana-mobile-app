@@ -1,26 +1,30 @@
+import { ConnectivityNotice } from "../shared/connectivity-notice";
+import { LocalizedText as Text, useLanguage } from "@/localization/provider";
+import { usePendingActions } from "@/activity/provider";
 import { BrandLogo } from "../auth/ui/brand-logo";
 import { ContextSurface } from "../shared/context-surface";
 import { NotificationBell } from "./notification-bell";
 import { brand } from "@/design/tokens";
+import { pageEntrance, tabPageEntrance } from "@/design/motion";
 import { useState, type ReactNode } from "react";
 import { router, type Href } from "expo-router";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
-  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
-  FadeInDown,
-  ReduceMotion,
   useReducedMotion,
 } from "react-native-reanimated";
 import { AuthIcon, type AuthIconName } from "../auth/ui/auth-icon";
 import { SelectionPressable } from "../booking/selection-pressable";
+import { NavigationTab, useTabNavigation } from "../shared/navigation-tab";
+import { OverflowScrollView } from "../shared/overflow-scroll-view";
 
 export const colors = {
   navy: brand.navy,
@@ -35,9 +39,9 @@ export const colors = {
 };
 const tabs: { label: string; icon: AuthIconName; href: Href }[] = [
   { label: "Home", icon: "home", href: "/(member)/home" },
-  { label: "Services", icon: "badminton", href: "/(member)/services" },
-  { label: "My Bookings", icon: "calendar", href: "/(member)/bookings" },
-  { label: "Performance", icon: "heart", href: "/(member)/attendance" },
+  { label: "Book", icon: "badminton", href: "/(member)/services" },
+  { label: "Activity", icon: "calendar", href: "/(member)/bookings" },
+  { label: "Membership", icon: "retail", href: "/(member)/membership" },
   { label: "Profile", icon: "person", href: "/(member)/profile" },
 ];
 export function MemberPage({
@@ -52,6 +56,8 @@ export function MemberPage({
   onBack,
   wide = false,
   sectionLabel = "BADMINTON CLUB",
+  compact = false,
+  headerAccessory,
 }: {
   title: string;
   eyebrow?: string;
@@ -64,15 +70,24 @@ export function MemberPage({
   onBack?: () => void;
   wide?: boolean;
   sectionLabel?: string;
+  compact?: boolean;
+  headerAccessory?: ReactNode;
 }) {
+  const { t } = useLanguage();
   const inset = useSafeAreaInsets();
+  const ContentScroll = compact ? OverflowScrollView : ScrollView;
+  const heading = <>
+    {sectionLabel ? <Text style={s.eyebrow}>{sectionLabel}</Text> : null}
+    <Text accessibilityRole="header" style={[s.title, compact && { fontSize: 26, lineHeight: 32 }]}>{title}</Text>
+    {subtitle ? <Text style={s.body}>{subtitle}</Text> : null}
+  </>;
   return (
-    <View style={[s.root, { paddingTop: inset.top }]}>
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={[s.root, { paddingTop: inset.top }]}>
       <View style={[s.container, wide && { maxWidth: 960 }]}>
         <View style={s.top}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={back ? "Go back" : "Go home"}
+            accessibilityLabel={t(back ? "Go back" : "Go home")}
             onPress={
               onBack ??
               (() =>
@@ -84,66 +99,37 @@ export function MemberPage({
           >
             {back ? <AuthIcon name="back" color={colors.navy} /> : <BrandLogo size={44} />}
           </Pressable>
-          <Text style={s.brand}>{eyebrow}</Text>
+          <Text translate={false} style={s.brand}>{eyebrow}</Text>
           <NotificationBell />
         </View>
-        <ScrollView
+        <ConnectivityNotice />
+        {compact ? <View style={{ paddingHorizontal: 24, paddingBottom: 14, gap: 10 }}>{headerAccessory}{heading}</View> : null}
+        <ContentScroll
           key={scrollKey}
           contentContainerStyle={s.content}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <Text style={s.eyebrow}>{sectionLabel}</Text>
-          <Text accessibilityRole="header" style={s.title}>
-            {title}
-          </Text>
-          {subtitle ? <Text style={s.body}>{subtitle}</Text> : null}
-          {scrollKey !== undefined ? <Animated.View key={scrollKey} entering={FadeInDown.duration(280).reduceMotion(ReduceMotion.System)} style={{ gap: 18 }}>{children}</Animated.View> : children}
-        </ScrollView>
+          {!compact ? heading : null}
+          <Animated.View key={scrollKey} entering={scrollKey !== undefined ? pageEntrance : tabPageEntrance} style={{ gap: compact ? 18 : 14 }}>{children}</Animated.View>
+        </ContentScroll>
         {footer ? <View style={s.footer}>{footer}</View> : null}
         <MemberNavigation activeTab={tab} />
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 /** The same five destinations stay available across member and booking pages. */
 export function MemberNavigation({ activeTab }: { activeTab: string }) {
+  const navigation = useTabNavigation();
+  const pending = usePendingActions();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const selectedTab = activeTab === "Activity" ? "My Bookings" : ["Book", "Badminton", "Services"].includes(activeTab) ? "Services" : activeTab;
+  const selectedTab = ["My Bookings", "Attendance", "Activity"].includes(activeTab) ? "Activity" : ["Book", "Badminton", "Services"].includes(activeTab) ? "Book" : activeTab;
   return (
     <View style={[s.tabs, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      {tabs.map((t) => (
-        <Pressable
-          key={t.label}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: selectedTab === t.label }}
-          aria-selected={selectedTab === t.label}
-          accessibilityLabel={t.label}
-          testID={`member-tab-${t.label.toLowerCase().replaceAll(" ", "-")}`}
-          onPress={() => router.replace(t.href)}
-          style={s.tab}
-        >
-          <AuthIcon
-            name={t.icon}
-            size={21}
-            color={selectedTab === t.label ? colors.gold : colors.muted}
-          />
-          <Text
-            style={[
-              s.tabText,
-              width < 360 && { fontSize: 9 },
-              selectedTab === t.label && {
-                color: colors.navy,
-                fontWeight: "700",
-              },
-            ]}
-          >
-            {t.label}
-          </Text>
-          {selectedTab === t.label ? <View style={s.activeDot} /> : null}
-        </Pressable>
-      ))}
+      {tabs.map(t => <NavigationTab key={t.label} label={t.label} icon={t.icon} badge={t.label === "Activity" ? pending.count : 0} selected={selectedTab === t.label}
+        disabled={navigation.pending || navigation.isCurrent(t.href)} onPress={() => navigation.navigate(t.href)}
+        testID={`member-tab-${t.label.toLowerCase().replaceAll(" ", "-")}`} />)}
     </View>
   );
 }
@@ -158,7 +144,7 @@ export function Reveal({
   const reduced = useReducedMotion();
   return (
     <Animated.View
-      entering={reduced ? undefined : FadeInDown.duration(360).delay(delay)}
+      entering={reduced ? undefined : pageEntrance.delay(Math.min(delay, 120))}
     >
       {children}
     </Animated.View>
@@ -185,7 +171,7 @@ export function Button({
       accessibilityState={{ disabled: disabled || busy, busy }}
       disabled={disabled || busy}
       onPress={onPress}
-      restColor={secondary ? colors.white : colors.navy}
+      restColor={secondary ? colors.white : colors.gold}
       style={[
         s.button,
         secondary && s.secondary,
@@ -194,13 +180,13 @@ export function Button({
       testID={testID}
     >
       {busy ? (
-        <ActivityIndicator color={secondary ? colors.navy : colors.white} />
+        <ActivityIndicator color={colors.navy} />
       ) : null}
-      <Text style={[s.buttonText, secondary && { color: colors.navy }]}>
+      <Text style={[s.buttonText, { color: colors.navy }]}>
         {label}
       </Text>
       {!secondary && !busy ? (
-        <AuthIcon name="arrow" size={18} color={colors.gold} />
+        <AuthIcon name="arrow" size={18} color={colors.navy} />
       ) : null}
     </SelectionPressable>
   );
@@ -422,14 +408,6 @@ export const s = StyleSheet.create({
     borderTopWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.white,
-  },
-  tab: { flex: 1, alignItems: "center", gap: 5, minHeight: 50, paddingHorizontal: 2 },
-  tabText: { fontSize: 10, color: colors.muted, textAlign: "center" },
-  activeDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.gold,
   },
   notice: { gap: 10, paddingVertical: 12 },
   footer: {

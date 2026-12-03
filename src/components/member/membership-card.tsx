@@ -1,6 +1,7 @@
+import { LocalizedText as Text } from "@/localization/provider";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet,  View} from "react-native";
 import type { AppUser, DashboardEnrollment } from "@/auth/types";
 import { AuthIcon } from "../auth/ui/auth-icon";
 import { colors, shortDate } from "./ui";

@@ -1,3 +1,4 @@
+import { AccountSettings } from "../shared/account-settings";
 import { CoachingScreen } from "./coaching-screen";
 import { Segments } from "../shared/controls";
 import { CoachHomeScreen } from './coach-home-screen';
@@ -83,9 +84,9 @@ export function StaffProfileScreen() {
   const task = useFormTask();
   const [confirm, setConfirm] = useState(false);
   return <StaffPage title="Your workspace" active="profile" back={user?.role==="coach"}>
-    <View style={a.card}><Text style={a.title}>{user?.name}</Text><Text style={a.muted}>{user?.email}</Text><Text style={a.kicker}>{user?.role.replaceAll("_", " ").toUpperCase()}</Text></View>
+    <AccountSettings />
     <Button label="Attendance history" onPress={() => router.push("/(staff)/attendance")} />
-    <Button secondary label="Payment records" onPress={() => router.push(user?.role === "coach" ? { pathname: "/(staff)/finance", params: { view: "payments" } } : "/(staff)/payments")} />
+    {user?.role !== "coach" ? <Button secondary label="Payment records" onPress={() => router.push(user?.role === "coach" ? { pathname: "/(staff)/finance", params: { view: "payments" } } : "/(staff)/payments")} /> : null}
     {user?.role !== "coach" ? <Button secondary label="Create private course booking" onPress={() => router.push("/(staff)/create-course")} /> : null}
     <Button secondary label="Sign out" onPress={() => setConfirm(true)} />
     <Confirm visible={confirm} title="Sign out?" body="Your saved session on this device will be removed." label="Sign out" busy={task.loading} error={task.error} onClose={() => setConfirm(false)} onConfirm={() => void task.run(signOut)} />

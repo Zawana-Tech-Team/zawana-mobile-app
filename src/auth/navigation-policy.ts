@@ -19,7 +19,7 @@ export function sessionNavigation(
     restoring: state.status === "loading",
     landing: member
       ? "/home"
-      : staff ? state.user?.role === "coach" ? "/(staff)/calendar" : "/(staff)/overview" : state.status === "link-required"
+      : staff ? "/(staff)/overview" : state.status === "link-required"
         ? "/password"
         : state.status === "registration-password-required"
           ? "/set-password"

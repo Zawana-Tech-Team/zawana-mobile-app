@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { LocalizedText as Text } from "@/localization/provider";
+import { Pressable, StyleSheet,  View} from "react-native";
 import { dateLabel, money } from "@/booking/domain";
 import type { Slot } from "@/booking/types";
 import { AuthIcon } from "@/components/auth/ui/auth-icon";

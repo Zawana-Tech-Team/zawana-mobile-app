@@ -17,9 +17,51 @@
         "simulator": true
       }
     },
-    "production": {
+    "preview": {
+      "developmentClient": false,
+      "distribution": "internal",
+      "environment": "preview",
+      "credentialsSource": "remote",
       "env": {
-        "APP_ENV": "production"
+        "APP_ENV": "preview",
+        "EXPO_PUBLIC_API_URL": "https://thezawana.com/api"
+      },
+      "android": {
+        "buildType": "apk",
+        "autoIncrement": true
+      }
+    },
+    "production": {
+      "environment": "production",
+      "credentialsSource": "remote",
+      "env": {
+        "APP_ENV": "production",
+        "EXPO_PUBLIC_API_URL": "https://thezawana.com/api"
+      },
+      "android": {
+        "buildType": "app-bundle",
+        "autoIncrement": true
+      },
+      "developmentClient": false,
+      "ios": {
+        "autoIncrement": true
+      }
+    },
+    "development-acceptance": {
+      "extends": "preview",
+      "developmentClient": false,
+      "environment": "development",
+      "env": {
+        "APP_ENV": "development",
+        "EXPO_PUBLIC_API_URL": "http://10.0.2.2:8000/api"
+      }
+    },
+    "production-apk": {
+      "extends": "production",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk",
+        "autoIncrement": true
       }
     }
   }

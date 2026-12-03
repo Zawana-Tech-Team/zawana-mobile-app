@@ -1,7 +1,8 @@
+import { LocalizedText as Text } from "@/localization/provider";
 import { brand } from "@/design/tokens";
 import type { ReactNode } from "react";
 import { router } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet,  View} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
 import { dateLabel } from "@/booking/domain";

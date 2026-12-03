@@ -1,3 +1,7 @@
+import Constants from "expo-constants";
+import { configuredApiUrl } from "./api-url";
+import { bindPendingProfilePhoto, pendingProfilePhoto, clearPendingProfilePhoto } from "./profile-photo";
+import { disableNativePush } from "@/notifications/push";
 import {
   createContext,
   useCallback,
@@ -45,6 +49,9 @@ type AuthContextValue = {
   errorCode: AuthErrorCode | null;
   busy: boolean;
   phoneChallenge: PhoneChallenge | null;
+  phoneIntent: "signin" | "signup" | "link";
+  registrationPhotoError: string | null;
+  retryRegistrationPhoto(): Promise<void>;
   appleAvailable: boolean;
   beginLink(): void;
   hasPhoneProof: boolean;
@@ -66,6 +73,7 @@ type AuthContextValue = {
   ): Promise<SessionStatus>;
   signUp(email: string, password: string): Promise<SessionStatus>;
   completeProfile(profile: ProfileInput): Promise<SessionStatus>;
+  saveProfile(profile: import("./types").ProfileUpdate): Promise<void>;
   uploadAvatar(dataUrl: string): Promise<void>;
   signOut(): Promise<void>;
   retryRestore(): Promise<SessionStatus>;
@@ -78,6 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<SessionState>(initialSessionState);
   const [operationError, setOperationError] = useState<AuthError | null>(null);
   const [busy, setBusy] = useState(false);
+  const [registrationPhotoError, setRegistrationPhotoError] = useState<string | null>(null);
   const [phoneChallenge, setPhoneChallenge] = useState<PhoneChallenge | null>(
     null,
   );
@@ -156,8 +165,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [emit, storage, runtime],
   );
+  const refreshApplicationSession = useCallback((sessionApi: AuthApi) => runtime.runRefresh(async () => {
+    const generation = runtime.state.generation;
+    const token = runtime.state.refreshToken;
+    if (!token) throw new AuthError("sessionExpired", "Sign in again.");
+    try {
+      await acceptSession(await sessionApi.refresh(token), generation);
+    } catch (error) {
+      const safe = sanitizeAuthError(error);
+      if (generation === runtime.state.generation && ["sessionExpired", "forbidden"].includes(safe.code)) {
+        runtime.set("accessToken", "");
+        runtime.set("refreshToken", "");
+        await storage.removeItem(SESSION_KEY);
+        emit("anonymous");
+      }
+      throw error;
+    }
+  }), [runtime, acceptSession, storage, emit]);
   const api = useMemo(() => {
     const transport = createAuthApi({
+      baseUrl: configuredApiUrl(Platform.OS),
+      allowLocalInsecure: Constants.expoConfig?.extra?.localAcceptance === true,
       getIdToken: async () => runtime.state.accessToken,
       onSessionInvalid: async (token) => {
         if (token !== runtime.state.accessToken) return;
@@ -167,39 +195,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await storage.removeItem(SESSION_KEY);
         emit("anonymous");
       },
-      refreshSession: async () => {
-        if (runtime.state.refreshFlight) return runtime.state.refreshFlight;
-        const generation = runtime.state.generation;
-        const token = runtime.state.refreshToken;
-        if (!token) throw new AuthError("sessionExpired", "Sign in again.");
-        const current = (async () => {
-          try {
-            await acceptSession(await transport.refresh(token), generation);
-          } catch (error) {
-            const safe = sanitizeAuthError(error);
-            if (
-              generation === runtime.state.generation &&
-              ["sessionExpired", "forbidden"].includes(safe.code)
-            ) {
-              runtime.set("accessToken", "");
-              runtime.set("refreshToken", "");
-              await storage.removeItem(SESSION_KEY);
-              emit("anonymous");
-            }
-            throw error;
-          }
-        })();
-        runtime.set("refreshFlight", current);
-        try {
-          await current;
-        } finally {
-          if (runtime.state.refreshFlight === current)
-            runtime.set("refreshFlight", null);
-        }
-      },
+      refreshSession: async () => refreshApplicationSession(transport),
     });
     return transport;
-  }, [runtime, acceptSession, storage, emit]);
+  }, [runtime, storage, emit, refreshApplicationSession]);
+  const uploadRegistrationPhoto = useCallback(async (ownerId: string, token: string, generation: number) => {
+    const data = pendingProfilePhoto(ownerId);
+    if (!data || generation !== runtime.state.generation) return;
+    // Capture the registration's credential: an account switch must never send
+    // the previous person's staged photo under a new account's token.
+    const scoped = createAuthApi({ baseUrl: configuredApiUrl(Platform.OS), getIdToken: async () => token, allowLocalInsecure: Constants.expoConfig?.extra?.localAcceptance === true });
+    try {
+      await scoped.uploadAvatar(data);
+      const updated = await scoped.getCurrentUser();
+      if (generation === runtime.state.generation && updated.id === ownerId) {
+        clearPendingProfilePhoto(ownerId);
+        setRegistrationPhotoError(null);
+        emit("authenticated", updated);
+      }
+    } catch {
+      if (generation === runtime.state.generation) setRegistrationPhotoError("Your account is ready, but your photo couldn’t upload. You can retry here.");
+    }
+  }, [runtime, emit]);
+  const acceptRegistration = useCallback(async (result: AuthSession, generation: number) => {
+    const status = await acceptSession(result, generation);
+    bindPendingProfilePhoto(result.user.id);
+    await uploadRegistrationPhoto(result.user.id, result.accessToken, generation);
+    return status;
+  }, [acceptSession, uploadRegistrationPhoto]);
   const phone = useMemo(
     () =>
       createPhoneChallenge({
@@ -244,10 +267,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       )
         throw new AuthError("sessionExpired", "Sign in again.");
       runtime.set("refreshToken", saved.refreshToken);
-      return await acceptSession(
-        await api.refresh(saved.refreshToken),
-        generation,
-      );
+      await refreshApplicationSession(api);
+      return "authenticated";
     } catch (error) {
       if (generation !== runtime.state.generation) return "anonymous";
       const safe = sanitizeAuthError(error);
@@ -262,7 +283,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setState({ ...initialSessionState, status: "error", error: safe });
       return "error";
     }
-  }, [storage, emit, acceptSession, api, runtime]);
+  }, [storage, emit, refreshApplicationSession, api, runtime]);
   useEffect(() => {
     runtime.set("mounted", true);
     void (async () => {
@@ -363,6 +384,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     errorCode: (operationError || state.error)?.code || null,
     busy,
     phoneChallenge,
+    phoneIntent: runtime.state.intent,
+    registrationPhotoError,
+    retryRegistrationPhoto: () => run(async (generation) => {
+      if (state.status !== "authenticated" || !state.user) throw new AuthError("sessionExpired", "Sign in first.");
+      await uploadRegistrationPhoto(state.user.id, runtime.state.accessToken, generation);
+    }),
     appleAvailable,
     api,
     beginLink: () => {
@@ -464,6 +491,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     signIn: (email, password, remember = true) =>
       run(async (generation) => {
+        clearPendingProfilePhoto();
+        setRegistrationPhotoError(null);
         runtime.set("remember", remember);
         if (state.status === "link-required") {
           await api.link({
@@ -497,7 +526,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             "Verify your phone again before finishing registration.",
           );
         if (runtime.state.registrationReady && runtime.state.registration)
-          return acceptSession(
+          return acceptRegistration(
             await api.finishRegistration({
               registrationToken: runtime.state.registration.registrationToken,
               challengeToken: challenge.challengeToken,
@@ -517,7 +546,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         runtime.set("registrationReady", true);
         draft.update(result.profile);
         if (result.next === "complete")
-          return acceptSession(
+          return acceptRegistration(
             await api.finishRegistration({
               registrationToken: result.registrationToken,
               challengeToken: challenge.challengeToken,
@@ -534,13 +563,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         emit("profile-required");
         return "profile-required" as const;
       }),
+    saveProfile: (profile) => run(async () => {
+      if (state.status !== "authenticated") throw new AuthError("sessionExpired", "Sign in first.");
+      const generation = runtime.state.generation;
+      const updated = await api.updateProfile(profile);
+      if (generation === runtime.state.generation) emit("authenticated", updated);
+    }),
     uploadAvatar: (data) =>
       run(async () => {
         if (state.status !== "authenticated")
           throw new AuthError("sessionExpired", "Sign in first.");
+        const generation = runtime.state.generation;
         await api.uploadAvatar(data);
+        const updated = await api.getCurrentUser();
+        if (generation === runtime.state.generation) {
+          clearPendingProfilePhoto(updated.id);
+          setRegistrationPhotoError(null);
+          emit("authenticated", updated);
+        }
       }),
     signOut: async () => {
+      clearPendingProfilePhoto();
+      setRegistrationPhotoError(null);
+      void disableNativePush(api, state.user?.id).catch(() => {});
       const token = runtime.state.refreshToken;
       runtime.invalidate();
       runtime.set("pending", false);

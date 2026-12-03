@@ -1,5 +1,6 @@
+import { LocalizedText as Text } from "@/localization/provider";
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet,  View} from "react-native";
 import { colors } from "./ui";
 
 /** Court booking sections belong inside Book, beneath the page header. */

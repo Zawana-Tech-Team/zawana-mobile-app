@@ -1,4 +1,5 @@
-import { Text, View } from 'react-native';
+import { LocalizedText as Text } from "@/localization/provider";
+import {  View} from 'react-native';
 import { statusColors } from '@/attendance/calendar';
 export function AttendanceLegend() {
   const labels = { present: 'Present', late: 'Late', absent: 'Absent', pending: 'Not recorded', excused: 'Excused', mixed: 'Mixed' };

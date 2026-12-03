@@ -1,5 +1,7 @@
 <resources>
-  <color name="splashscreen_background">#208AEF</color>
-  <color name="iconBackground">#E6F4FE</color>
-  <color name="colorPrimary">#023c69</color>
+  <color name="splashscreen_background">#FFFFFF</color>
+  <color name="iconBackground">#FFFFFF</color>
+  <color name="colorPrimary">#161442</color>
+  <color name="activityBackground">#FFFFFF</color>
+  <color name="zawana_notification_color">#161442</color>
 </resources>

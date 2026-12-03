@@ -1,2 +1,2 @@
-import { CalendarAttendance } from './calendar-screen';
-export function AttendanceScreen() { return <CalendarAttendance />; }
+import { MemberAttendanceHistory } from './member-history-screen';
+export function AttendanceScreen() { return <MemberAttendanceHistory />; }

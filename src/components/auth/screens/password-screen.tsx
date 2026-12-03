@@ -30,8 +30,7 @@ export function PasswordScreen() {
       if (!password) throw new Error("Enter your password.");
       try {
         const status = await auth.signIn(draft.email, password, remember);
-        if (status === "profile-required")
-          router.replace("/create-account");
+        if (status === "profile-required") router.replace("/create-account");
         else if (status === "registration-password-required")
           router.replace("/set-password");
         else if (status !== "authenticated")
@@ -44,11 +43,24 @@ export function PasswordScreen() {
     });
   return (
     <AuthLayout
-      title="Enter Your Password"
+      title="Good to see you."
+      scene="password"
+      eyebrow="YOUR ACCOUNT"
+      busy={task.loading}
+      action={
+        <PrimaryButton
+          label="Sign In"
+          onPress={submit}
+          loading={task.loading}
+          testID="password-submit"
+        />
+      }
       description={
         auth.linking
           ? "Enter your existing account email and password to explicitly link this verified identity."
-          : "Enter your account password to sign in."
+          : draft.email
+            ? `Enter the password for ${draft.email}.`
+            : "Enter your account password to continue."
       }
       onBack={() => {
         setPassword("");
@@ -67,6 +79,7 @@ export function PasswordScreen() {
         />
       )}
       <PasswordInput
+        label="Password"
         value={password}
         onChangeText={setPassword}
         editable={!task.loading}
@@ -83,6 +96,7 @@ export function PasswordScreen() {
       <Pressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked: remember }}
+        aria-checked={remember}
         accessibilityLabel="Remember this device"
         onPress={() => setRemember(!remember)}
         style={styles.remember}
@@ -93,17 +107,13 @@ export function PasswordScreen() {
             remember && { backgroundColor: authColors.gold },
           ]}
         >
-          {remember ? <AuthIcon name="check" color="white" size={20} /> : null}
+          {remember ? (
+            <AuthIcon name="check" color={authColors.navy} size={20} />
+          ) : null}
         </View>
         <Text style={styles.body}>Remember this device</Text>
       </Pressable>
       <AuthErrorMessage message={task.error} />
-      <PrimaryButton
-        label="Sign In"
-        onPress={submit}
-        loading={task.loading}
-        testID="password-submit"
-      />
     </AuthLayout>
   );
 }
@@ -111,7 +121,7 @@ const styles = StyleSheet.create({
   forgot: { alignItems: "flex-end", minHeight: 48, justifyContent: "center" },
   link: {
     color: authColors.goldDark,
-    textDecorationLine: "underline",
+    fontWeight: "600",
     fontSize: 14,
   },
   remember: {

@@ -1,7 +1,9 @@
+import { LocalizedTextInput as TextInput, LocalizedText as Text } from "@/localization/provider";
+import { usePendingActions } from "@/activity/provider";
 import { sessionHasEnded } from '@/coach/domain';
 import { useCallback, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
-import { Text, TextInput, View } from "react-native";
+import {   View} from "react-native";
 import { useAuth } from "@/auth/auth-provider";
 import { useResource } from "@/booking/use-resource";
 import { courseStatus } from "@/booking/private-course";
@@ -17,6 +19,7 @@ export function StaffSessionScreen() {
   const { id: param } = useLocalSearchParams<{ id: string }>();
   const id = typeof param === "string" ? param : "";
   const { api, user } = useAuth();
+  const pending = usePendingActions();
   const resource = useResource(useCallback((signal: AbortSignal) => api.getStaffBooking(id, { signal }), [api, id]), `${user?.id}:${id}`, !!id);
   const [action, setAction] = useState<"accept" | "decline" | "cash" | "complete" | null>(null);
   const [reference, setReference] = useState("");
@@ -56,7 +59,7 @@ export function StaffSessionScreen() {
         setMessage("Cash collection recorded.");
       } else if (action === "complete") { await api.completeCourse(b.id); setMessage("Session completed."); }
       else { await api.decideCourse(b.id, action); setMessage(action === "accept" ? "Request accepted. Payment is still required." : "Request declined."); }
-      setAction(null); resource.retry();
+      setAction(null); resource.retry(); pending.retry();
     })} />
   </StaffPage>;
 }

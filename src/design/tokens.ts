@@ -1,7 +1,7 @@
-/** Mobile brand follows the established navy/gold authentication identity and the user's brand direction. */
+/** Mobile surfaces use the Zawana warm-neutral, charcoal and gold direction. */
 export const brand = {
-  navy: "#101747", ink: "#101747", gold: "#DEAF46", accent: "#A76D10", goldSoft: "#FFF5D4",
-  page: "#FFFEFC", surface: "#FFFFFF", border: "#DDE1EA", muted: "#697590",
+  navy: "#262722", ink: "#262722", gold: "#DEAF46", accent: "#A76D10", goldSoft: "#FFF5D4",
+  page: "#F8F6F0", surface: "#FFFFFF", border: "#E5E2D9", muted: "#73746D",
   success: "#16A34A", warning: "#F59E0B", error: "#DC2626", info: "#2563EB",
 } as const;
 

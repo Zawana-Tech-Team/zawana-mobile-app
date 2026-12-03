@@ -1,5 +1,6 @@
+import { LocalizedText as Text, useLanguage } from "@/localization/provider";
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import { ContextSurface } from './context-surface';
@@ -14,14 +15,16 @@ export function DetailSheet({ title, visible, onClose, children }: { title: stri
   return <ContextSurface title={title} visible={visible} onClose={onClose}>{children}</ContextSurface>;
 }
 export function QuietRow({ title, subtitle, icon, trailing, onPress, testID, expanded }: { title: string; subtitle?: string; icon?: AuthIconName; trailing?: ReactNode; onPress: () => void; testID?: string; expanded?: boolean }) {
-  return <SelectionPressable testID={testID} onPress={onPress} accessibilityRole="button" accessibilityState={expanded === undefined ? undefined : { expanded }} accessibilityLabel={`${title}${subtitle ? `, ${subtitle}` : ''}`} style={q.row}>
+  const { t } = useLanguage();
+  return <SelectionPressable testID={testID} onPress={onPress} accessibilityRole="button" accessibilityState={expanded === undefined ? undefined : { expanded }} accessibilityLabel={`${t(title)}${subtitle ? `, ${t(subtitle)}` : ''}`} style={q.row}>
     {icon ? <View style={q.icon}><AuthIcon name={icon} color={brand.navy} size={21} /></View> : null}
     <View style={{ flex: 1, gap: 4 }}><Text style={q.label}>{title}</Text>{subtitle ? <Text numberOfLines={2} style={q.caption}>{subtitle}</Text> : null}</View>{trailing}<Text style={q.chevron}>›</Text>
   </SelectionPressable>;
 }
 export function BalanceRing({ remaining, total }: { remaining: number; total: number }) {
+  const { t } = useLanguage();
   const fraction = Math.max(0, Math.min(1, total > 0 ? remaining / total : 0)), radius = 29, length = 2 * Math.PI * radius;
-  return <View style={{ width: 72, height: 72, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={`${remaining} of ${total} sessions remaining`}>
+  return <View style={{ width: 72, height: 72, alignItems: 'center', justifyContent: 'center' }} accessible accessibilityLabel={t(`${remaining} of ${total} sessions remaining`)}>
     <Svg width={72} height={72} style={StyleSheet.absoluteFill}><Circle cx={36} cy={36} r={radius} fill="none" stroke={brand.border} strokeWidth={4} /><Circle cx={36} cy={36} r={radius} fill="none" stroke={brand.gold} strokeWidth={4} strokeDasharray={`${length * fraction} ${length}`} strokeLinecap="round" transform="rotate(-90 36 36)" /></Svg>
     <Text style={{ color: brand.navy, fontSize: 23, fontWeight: '700' }}>{remaining}</Text><Text style={{ fontSize: 9, color: brand.muted }}>LEFT</Text>
   </View>;

@@ -27,7 +27,7 @@ async function login(role) {
  await p.getByTestId('sign-in-password').fill(m.password);
  const response=p.waitForResponse(r=>r.url().endsWith('/api/auth/mobile/email-login')&&r.request().method()==='POST');
  await p.getByTestId('password-submit').click();const session=await (await response).json();assert.equal(session.user.role,role);
- await p.getByRole('tab',{name:role==='member'?'Performance':role==='coach'?'Calendar':'Overview',exact:true}).waitFor();
+ await p.getByRole('tab',{name:role==='member'?'Attendance':role==='coach'?'Calendar':'Overview',exact:true}).waitFor();
  checks.push({check:'UI password sign-in',role});return {context,p,session};
 }
 async function apiRequest(session, endpoint, body, method=body?'POST':'GET') {
@@ -65,7 +65,7 @@ async function apiRequest(session, endpoint, body, method=body?'POST':'GET') {
  const createdResponse=fo.p.waitForResponse(r=>r.url().endsWith('/api/staff/private-courses/bookings')&&r.request().method()==='POST');
  await fo.p.getByRole('button',{name:'Create booking',exact:true}).click();const created=await (await createdResponse).json();assert(created.id);
  await fo.p.getByText('Session details',{exact:true}).waitFor();checks.push({check:'FO member lookup, availability and persisted booking'});
- const member=await login('member');await member.p.getByRole('tab',{name:'Performance',exact:true}).click();
+ const member=await login('member');await member.p.getByRole('tab',{name:'Attendance',exact:true}).click();
  await member.p.getByTestId('attendance-row-course-'+m.attendanceId).filter({visible:true}).waitFor();await screenshot(member.p,'member-attendance-390');
  await member.p.getByTestId('attendance-row-course-'+m.attendanceId).filter({visible:true}).click();await member.p.getByText('Recent session history',{exact:true}).waitFor();await screenshot(member.p,'member-attendance-details-390');
  await member.p.getByRole('button',{name:'Done',exact:true}).click();await member.p.getByRole('button',{name:'Scan front desk QR',exact:true}).click();
@@ -78,7 +78,7 @@ async function apiRequest(session, endpoint, body, method=body?'POST':'GET') {
  checks.push({check:'Social deduction confirmed; duplicate blocked; member denied staff API'});
  await member.p.getByRole('button',{name:'View my attendance',exact:true}).click();await member.p.setViewportSize({width:320,height:740});await member.p.getByText('Attendance.',{exact:true}).filter({visible:true}).waitFor();await screenshot(member.p,'member-attendance-320');
  await member.p.route('**/api/attendance?month=*', route=>route.abort('failed'));
- await member.p.getByRole('tab',{name:'Profile',exact:true}).click();await member.p.getByRole('tab',{name:'Performance',exact:true}).click();
+ await member.p.getByRole('tab',{name:'Profile',exact:true}).click();await member.p.getByRole('tab',{name:'Attendance',exact:true}).click();
  const networkError=member.p.getByText('Could not connect to ZAWANA. Check your internet connection and try again.',{exact:true}).filter({visible:true});
  await networkError.waitFor();await networkError.scrollIntoViewIfNeeded();await screenshot(member.p,'member-attendance-network-error-320');
  await member.p.unroute('**/api/attendance?month=*');await member.p.getByRole('button',{name:'Try again',exact:true}).click();

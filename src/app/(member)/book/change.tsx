@@ -1,1 +1,1 @@
-export { ChangeRentalScreen as default } from '@/components/booking/rental-flow-screen';
+export { ReplacementFlowScreen as default } from '@/components/booking/replacement-flow-screen';
