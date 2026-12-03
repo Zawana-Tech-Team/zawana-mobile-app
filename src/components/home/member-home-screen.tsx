@@ -2,9 +2,12 @@ import { LocalizedText as Text } from '@/localization/provider';
 import { attendanceStart } from '@/attendance/domain';
 import { memberBookingHref } from '@/booking/member-navigation';
 import { router } from 'expo-router';
+import { useState } from 'react';
+import { useFormTask } from '@/hooks/use-form-task';
+import { ContextSurface } from '../shared/context-surface';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
-import type { AppUser, MemberDashboard } from '@/auth/types';
+import type { AppUser, DashboardBooking, MemberDashboard } from '@/auth/types';
 import { usePendingActions } from '@/activity/provider';
 import { dashboardEnrollments, eligibleEnrollments } from '@/membership/domain';
 import { yangonDate } from '@/booking/private-course';
@@ -16,7 +19,7 @@ import { Button, MemberPage, Notice, money, shortDate, s } from '../member/ui';
 
 export type MemberHomeScreenProps = {
   user: AppUser; dashboard: MemberDashboard | null; loading: boolean; error?: string | null; onRetry: () => void; onSignOut: () => void;
-  onProfile?: () => void; onBook?: () => void; onServices?: () => void; onMembership?: () => void; onPrivateCourse?: () => void; onActivity?: () => void; showNavigation?: boolean;
+  onPay?: (bookingId: string) => Promise<unknown>; onProfile?: () => void; onBook?: () => void; onServices?: () => void; onMembership?: () => void; onPrivateCourse?: () => void; onActivity?: () => void; showNavigation?: boolean;
 };
 
 function QuickAction({ label, icon, onPress }: { label: string; icon: AuthIconName; onPress: () => void }) {
@@ -26,7 +29,12 @@ function QuickAction({ label, icon, onPress }: { label: string; icon: AuthIconNa
   </SelectionPressable>;
 }
 
-export function MemberHomeScreen({ user, dashboard, loading, error, onRetry, onBook, onMembership, onPrivateCourse }: MemberHomeScreenProps) {
+export function MemberHomeScreen({ user, dashboard, loading, error, onRetry, onPay, onBook, onMembership, onPrivateCourse }: MemberHomeScreenProps) {
+  const [selectedPayment, setSelectedPayment] = useState<DashboardBooking | null>(null), task = useFormTask();
+  const openBooking = (booking: DashboardBooking) => {
+    if (onPay && booking.kind !== 'court' && booking.paymentStatus === 'pending' && ['AWAITING_PAYMENT', 'CONFIRMED'].includes(booking.status.toUpperCase())) { task.setError(null); setSelectedPayment(booking); }
+    else router.push(memberBookingHref(booking));
+  };
   const firstName = user.name.trim().split(/\s+/)[0] || 'Member';
   const pending = usePendingActions();
   const today = yangonDate();
@@ -51,13 +59,17 @@ export function MemberHomeScreen({ user, dashboard, loading, error, onRetry, onB
     </View>
     <Notice error={pending.error} onRetry={pending.retry} />
     {pending.count > 0 ? <QuietRow title={`${pending.count} requests need your response`} subtitle="Review your affected bookings" icon="calendar" onPress={() => router.push({ pathname: '/(member)/bookings', params: { section: 'requests' } })} /> : null}
-    {next ? <View style={h.section}><Text style={h.sectionLabel}>UP NEXT</Text><SelectionPressable testID="home-next-booking" accessibilityRole="button" accessibilityLabel={`View booking, ${next.title}, ${shortDate(next.date)}, ${next.time}`} onPress={() => router.push(memberBookingHref(next))} style={h.booking}>
+    {next ? <View style={h.section}><Text style={h.sectionLabel}>UP NEXT</Text><SelectionPressable testID="home-next-booking" accessibilityRole="button" accessibilityLabel={`View booking, ${next.title}, ${shortDate(next.date)}, ${next.time}`} onPress={() => openBooking(next)} style={h.booking}>
       <View style={h.date}><AuthIcon name="calendar" size={24} color={brand.accent} /><Text style={h.dateLabel}>{next.date.slice(8, 10)}</Text></View>
       <View style={h.details}><Text style={s.strong}>{next.title}</Text><Text style={s.caption}>{shortDate(next.date)} · {next.time}</Text><Text style={s.caption}>{next.court ? `${next.court.name} · ${next.court.surface}` : next.location}</Text>{next.paymentStatus === 'pending' ? <Text style={h.payment}>Payment pending · {money(next.price)}</Text> : null}</View>
       <AuthIcon name="arrow" size={18} color={brand.muted} />
     </SelectionPressable></View> : dashboard ? <View style={h.empty}><AuthIcon name="calendar" size={22} color={brand.muted} /><View style={h.details}><Text style={s.strong}>Your next game starts here.</Text><Text style={s.caption}>Your upcoming booking will appear here.</Text></View></View> : null}
     {enrollments.length > 0 ? <View style={h.section} testID="home-memberships"><Text accessibilityRole="header" style={h.sectionLabel}>YOUR MEMBERSHIPS</Text>{enrollments.map(enrollment => <QuietRow key={enrollment.id} testID={`home-membership-${enrollment.id}`} title={enrollment.packageName} subtitle={`Valid until ${shortDate(enrollment.expiryDate)}`} trailing={<BalanceRing remaining={enrollment.sessionsRemaining} total={enrollment.sessionsTotal} />} onPress={onMembership ?? (() => router.push({ pathname: '/(member)/membership', params: { enrollmentId: enrollment.id } }))} />)}</View> : null}
-    {payment && payment.id !== next?.id ? <QuietRow title={`Payment pending · ${money(payment.price)}`} subtitle={`${payment.title} · ${shortDate(payment.date)}`} icon="retail" onPress={() => router.push(memberBookingHref(payment))} /> : null}
+    {payment && payment.id !== next?.id ? <QuietRow title={`Payment pending · ${money(payment.price)}`} subtitle={`${payment.title} · ${shortDate(payment.date)}`} icon="retail" onPress={() => openBooking(payment)} /> : null}
+    <ContextSurface title="Review payment" icon="retail" variant="profile" visible={!!selectedPayment} busy={task.loading} onClose={() => setSelectedPayment(null)} footer={<Button label="Confirm simulated payment" busy={task.loading} onPress={() => void task.run(async () => { if (!selectedPayment || !onPay) return; await onPay(selectedPayment.id); setSelectedPayment(null); onRetry(); })} />}>
+      {selectedPayment ? <><Text style={s.strong}>{selectedPayment.title}</Text><Text style={s.body}>{shortDate(selectedPayment.date)} · {selectedPayment.time}</Text><Text style={s.strong}>{money(selectedPayment.price)}</Text><Text style={s.caption}>This records a manual/simulated payment. No external charge is made.</Text></> : null}
+      <Notice error={task.error} />
+    </ContextSurface>
   </MemberPage>;
 }
 

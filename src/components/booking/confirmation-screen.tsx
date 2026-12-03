@@ -86,7 +86,7 @@ export function ConfirmationScreen() {
             </Text>
             {row.paymentStatus === "paid" && booking.result?.bookings.some(b => b.id === row.id) ? <Text style={ui.small}>Simulated payment recorded. No external charge was made.</Text> : null}
             {row.paymentStatus === "pending" ? (
-              <Text style={ui.small}>Arrange payment with ZAWANA staff.</Text>
+              <Text style={ui.small}>Payment is recorded together with each new court rental.</Text>
             ) : null}
           </View>
           {rows.map((b) => (
