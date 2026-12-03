@@ -1,6 +1,6 @@
 import { LocalizedText as Text } from '@/localization/provider';
 import { attendanceStart } from '@/attendance/domain';
-import { memberBookingHref } from '@/booking/member-navigation';
+import { memberBookingHref, usesInlineBookingPayment } from '@/booking/member-navigation';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useFormTask } from '@/hooks/use-form-task';
@@ -32,7 +32,7 @@ function QuickAction({ label, icon, onPress }: { label: string; icon: AuthIconNa
 export function MemberHomeScreen({ user, dashboard, loading, error, onRetry, onPay, onBook, onMembership, onPrivateCourse }: MemberHomeScreenProps) {
   const [selectedPayment, setSelectedPayment] = useState<DashboardBooking | null>(null), task = useFormTask();
   const openBooking = (booking: DashboardBooking) => {
-    if (onPay && booking.kind !== 'court' && booking.paymentStatus === 'pending' && ['AWAITING_PAYMENT', 'CONFIRMED'].includes(booking.status.toUpperCase())) { task.setError(null); setSelectedPayment(booking); }
+    if (onPay && usesInlineBookingPayment(booking)) { task.setError(null); setSelectedPayment(booking); }
     else router.push(memberBookingHref(booking));
   };
   const firstName = user.name.trim().split(/\s+/)[0] || 'Member';
