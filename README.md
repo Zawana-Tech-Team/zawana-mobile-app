@@ -1,50 +1,25 @@
-# Welcome to your Expo app 👋
+# Zawana mobile
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Expo SDK 57 / React Native 0.86 app for members, coaches, and front-office staff. Screens live in `src/app/` and shared functionality in `src/`.
 
-For the Android release APK, EAS environment/signing setup, Firebase Console steps and device verification checklist, see [Android release instructions](ANDROID_RELEASE.md).
+Use Node 22.23.5 and `npm ci`. Copy `.env.example` to `.env` and configure the public Firebase SDK values. Native Firebase authentication requires a development build; Expo Go does not contain these native modules.
 
-## Get started
+```sh
+npx expo start --dev-client
+npm run lint
+npm run typecheck
+npm test
+```
 
-1. Install dependencies
+Production builds use `https://thezawana.com/api`. `app.config.ts` rejects insecure or local release endpoints. Keep native Firebase SDK config files in the ignored `firebase-config/` directory; never include Firebase Admin credentials in the application.
 
-   ```bash
-   npm install
-   ```
+```sh
+npx eas-cli@latest build --platform android --profile production-apk
+npx eas-cli@latest build --platform android --profile production
+npx eas-cli@latest build --platform ios --profile production
+```
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
-
-Android launcher, splash, schemes, release builds and Firebase verification: [Android branding audit](docs/ANDROID_BRANDING.md).
-
-For the Version 1 member/coach implementation, verification evidence and remaining release work, see [Version 1 implementation](docs/V1_IMPLEMENTATION.md).
+The first profile creates a signed APK for direct distribution; the second creates the Play Store AAB. EAS manages build numbers and existing remote signing credentials. iOS requires valid Apple distribution credentials. See [Android release instructions](ANDROID_RELEASE.md), [branding audit](docs/ANDROID_BRANDING.md), and [Version 1 implementation](docs/V1_IMPLEMENTATION.md) for configuration and workflow details.
 
 ## Local backend data
 
